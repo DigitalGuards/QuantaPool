@@ -143,7 +143,7 @@ tar -xzf new-validator-keys.tar.gz -C /opt/quantapool/validator-keys/
 
 ```bash
 # Check deposit was successful
-# Look up transaction on zondscan.com
+# Look up transaction on shorscan.com
 
 # Check beacon API
 curl -s http://localhost:3500/eth/v1/beacon/states/head/validators?id=<pubkey>
