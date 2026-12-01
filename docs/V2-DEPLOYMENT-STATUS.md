@@ -358,7 +358,7 @@ Fresh deposits now mature for `minStakeBlocks` (default 1536, ~1 day) before the
 
 `frontend/` (React 19 + Vite 7 + MobX, merged via PR #21) serves at **https://quantapool.com** and **https://quantapool.io**, both Cloudflare-proxied with SSL mode Full (strict).
 
-- The app reads chain state through the qrlwallet RPC proxy and the QRL price through the zondscan explorer API; both CORS allowlists must include the quantapool origins or the app shows "Could not reach the QRL network".
+- The app reads chain state through the qrlwallet RPC proxy and the QRL price through the ShorScan explorer API; both CORS allowlists must include the quantapool origins or the app shows "Could not reach the QRL network".
 - Hosting, deploy steps, cert locations, and the exact CORS allowlist hosts are operational details kept out of this public repo (see the private `CLAUDE.md`).
 - Defaults in `frontend/src/config/networks.ts` mirror the paused v2.3 addresses above; override via `VITE_*` env vars.
 
