@@ -99,4 +99,53 @@ const quanta = planck => {
     return fraction ? `${whole}.${fraction}` : `${whole}`;
 };
 
-module.exports = { createAddress, validateBootstrap, headerRoot, deploymentCost, quanta };
+/**
+ * Slots kept in reserve between the freshness check and the last creation.
+ * Five sequential creations need five blocks plus receipt waits; 64 slots
+ * (64 minutes at 60-second slots) covers repeated inclusion delays.
+ */
+const BOOTSTRAP_MARGIN_SLOTS = 64n;
+
+/**
+ * The finality verifier (constructor) and the portfolio and gate
+ * (economicCheckpoint) revert when the bootstrap slot is in the future or more
+ * than freshnessSlots behind the current slot. Refuses a bootstrap that is
+ * not usable now with BOOTSTRAP_MARGIN_SLOTS to spare.
+ */
+function bootstrapFreshness({ bootstrapSlot, latestTimestamp, genesisTime, secondsPerSlot, freshnessSlots, marginSlots = BOOTSTRAP_MARGIN_SLOTS }) {
+    const now = BigInt(latestTimestamp);
+    const genesis = BigInt(genesisTime);
+    if (now < genesis) throw new Error('Latest block predates genesis');
+    const currentSlot = (now - genesis) / BigInt(secondsPerSlot);
+    const slot = BigInt(bootstrapSlot);
+    if (slot > currentSlot) throw new Error(`Bootstrap slot ${slot} is in the future (current slot ${currentSlot})`);
+    const ageSlots = currentSlot - slot;
+    const limit = BigInt(freshnessSlots) - BigInt(marginSlots);
+    if (ageSlots > limit) {
+        throw new Error(`Bootstrap slot ${slot} is ${ageSlots} slots old; the deployment needs at most ${limit} ` +
+            `(${freshnessSlots} freshness minus ${marginSlots} margin). Capture a newer finalized bootstrap.`);
+    }
+    return { currentSlot: currentSlot.toString(), ageSlots: ageSlots.toString(), maximumAgeSlots: limit.toString() };
+}
+
+/** Refuses to start while an earlier run left a partial deployment record. */
+function assertNoPartialDeployment(file, fsModule = require('node:fs')) {
+    if (!fsModule.existsSync(file)) return;
+    const record = JSON.parse(fsModule.readFileSync(file, 'utf8'));
+    if (record.status !== 'partial') return;
+    const onChain = Object.entries(record.transactions || {})
+        .map(([name, tx]) => `${name} at ${record.addresses[name]} (${tx.hash})`).join('; ') || 'no confirmed creation';
+    const failed = record.failed ? ` ${record.failed.name} failed in ${record.failed.hash}.` : '';
+    throw new Error(`${file} records a partial deployment by ${record.deployer}: ${onChain}.${failed} ` +
+        `The deployer nonce reached ${record.nextNonce}. Later addresses were predicted from the starting nonce, ` +
+        'so this graph cannot be completed by a new run. Keep the record, then move it aside and deploy a new graph ' +
+        'with a fresh bootstrap; the confirmed contracts stay on chain unused.');
+}
+
+/** Writes the record after each confirmed creation (or failure). */
+function writeDeploymentRecord(file, record, fsModule = require('node:fs')) {
+    fsModule.writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+}
+
+module.exports = { createAddress, validateBootstrap, headerRoot, deploymentCost, quanta, bootstrapFreshness,
+    BOOTSTRAP_MARGIN_SLOTS, assertNoPartialDeployment, writeDeploymentRecord };

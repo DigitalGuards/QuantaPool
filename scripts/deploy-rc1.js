@@ -22,7 +22,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { createAddress, validateBootstrap, deploymentCost, quanta } = require('./lib/rc1Deploy');
+const { createAddress, validateBootstrap, deploymentCost, quanta, bootstrapFreshness, assertNoPartialDeployment,
+    writeDeploymentRecord } = require('./lib/rc1Deploy');
 
 const root = path.resolve(__dirname, '..');
 const build = path.join(root, 'build/native');
@@ -97,12 +98,11 @@ function predict(deployer, nonce) {
 // Executes the graph's creation in the pinned RC1 QRVM. The canonical deposit
 // runtime is installed at its RC1 address from Qrysm's own constructor, as in
 // the proof suites; the gate checks its SHA-256 against the RC1 runtime.
-function measureGas(bootstrap, config) {
+function measureGas(bootstrap, config, time) {
     const origin = `Q${'11'.repeat(64)}`;
     const addresses = predict(origin, 1);
     const args = constructors(addresses, bootstrap, { ...config, operator: config.operator || origin,
         feeRecipient: config.feeRecipient || origin });
-    const time = Number(BigInt(network.genesisTime) + (BigInt(bootstrap.bootstrapHeader.slot) + 1n) * BigInt(network.secondsPerSlot));
     const steps = [
         { name: 'canonical deposit constructor', op: 'deploy', id: 'depositCopy', artifact: 'CanonicalDeposit', args: [], captureAllocation: true },
         { name: 'canonical deposit at its RC1 address', op: 'fixture-predeploy', id: 'deposit', source: '@depositCopy', target: network.canonicalDepositAddress },
@@ -111,7 +111,7 @@ function measureGas(bootstrap, config) {
         { name: 'predicted account-proof verifier', op: 'call', target: '@NativePortfolioVerifier', method: 'accountProofs', args: [],
             want: [addresses.NativeAccountProofVerifier] },
     ];
-    const plan = { origin, accounts: { [origin]: '1000000000000000000000000' }, time, steps };
+    const plan = { origin, accounts: { [origin]: '1000000000000000000000000' }, time: Number(time), steps };
     const planPath = path.join(build, 'rc1-deploy-gas-plan.json');
     const reportPath = path.join(build, 'rc1-deploy-gas-report.json');
     fs.writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\n`);
@@ -125,6 +125,8 @@ function measureGas(bootstrap, config) {
 
 async function main() {
     const opts = options(process.argv.slice(2));
+    const recordPath = path.join(build, 'rc1-deployment.json');
+    if (opts.mode === 'send') assertNoPartialDeployment(recordPath);
     const manifest = artifacts();
     const bytes = (name, suffix) => fs.readFileSync(path.join(build, `${name}.${suffix}`), 'utf8').trim().length / 2;
     const sizes = Object.fromEntries([...GRAPH, 'NativeAccountProofVerifier'].map(name => {
@@ -157,7 +159,15 @@ async function main() {
         })();
     const config = { bootstrapRoot: validateBootstrap(bootstrap), operator: opts.operator, feeRecipient: opts.feeRecipient,
         minimumDeposit: opts.minimumDeposit || deployment.pool.minimumDepositPlanck };
-    const gas = measureGas(bootstrap, config);
+    // A supplied bootstrap must be usable now; the VM then runs at the latest
+    // block's time. The sizing fixture is not an RC1 checkpoint, so its gas
+    // plan runs one slot after its own bootstrap.
+    const freshness = opts.bootstrap ? bootstrapFreshness({ bootstrapSlot: bootstrap.bootstrapHeader.slot,
+        latestTimestamp: latest.timestamp, genesisTime: network.genesisTime, secondsPerSlot: network.secondsPerSlot,
+        freshnessSlots: deployment.finality.freshnessSlots }) : null;
+    const vmTime = opts.bootstrap ? BigInt(latest.timestamp)
+        : BigInt(network.genesisTime) + (BigInt(bootstrap.bootstrapHeader.slot) + 1n) * BigInt(network.secondsPerSlot);
+    const gas = measureGas(bootstrap, config, vmTime);
     const blockGasLimit = BigInt(latest.gasLimit);
     for (const [name, value] of Object.entries(gas)) {
         if (BigInt(value) * 12n / 10n > blockGasLimit) throw new Error(`${name} creation does not fit an RC1 block`);
@@ -167,6 +177,7 @@ async function main() {
     const report = {
         mode: opts.mode, network: network.name, chainId: network.chainId, block: BigInt(latest.number).toString(),
         rpc: opts.rpc, canonicalDepositRuntime: 'matches', bootstrap: opts.bootstrap ? 'supplied and self-consistent' : 'test fixture (sizing only)',
+        bootstrapFreshness: freshness || 'not checked: sizing fixture',
         sizes, creationGas: gas, totalGas: cost.gas.toString(), blockGasLimit: blockGasLimit.toString(),
         baseFeePerGas: baseFee.toString(), maxPriorityFeePerGas: priorityFee.toString(),
         expectedCostQuanta: quanta(cost.expected), worstCaseCostQuanta: quanta(cost.worstCase),
@@ -197,20 +208,35 @@ async function main() {
     const addresses = report.predictedAddresses;
     const args = constructors(addresses, bootstrap, config);
     let nonce = BigInt(report.nonce);
-    const record = { network: network.name, chainId: network.chainId, deployer: opts.deployer, addresses, transactions: {} };
+    const record = { status: 'partial', network: network.name, chainId: network.chainId, deployer: opts.deployer, addresses,
+        startNonce: nonce.toString(), nextNonce: nonce.toString(), transactions: {} };
     for (const name of GRAPH) {
         const artifact = { abi: read(path.join(build, `${name}.abi`)), bytecode: `0x${fs.readFileSync(path.join(build, `${name}.bin`), 'utf8').trim()}` };
         const data = new web3.qrl.Contract(artifact.abi).deploy({ data: artifact.bytecode, arguments: args[name] }).encodeABI();
         const signed = await web3.qrl.accounts.signTransaction({ from: account.address, data, nonce, chainId: chainId,
             gas: BigInt(gas[name]) * 12n / 10n, maxFeePerGas: cost.maxFeePerGas, maxPriorityFeePerGas: priorityFee, type: '0x2' }, account.seed);
-        const receipt = await web3.qrl.sendSignedTransaction(signed.rawTransaction);
-        if (BigInt(receipt.status) !== 1n) throw new Error(`${name} creation reverted in ${receipt.transactionHash}`);
-        if (receipt.contractAddress.toLowerCase() !== addresses[name].toLowerCase()) throw new Error(`${name} landed at an unpredicted address`);
+        let receipt;
+        try {
+            receipt = await web3.qrl.sendSignedTransaction(signed.rawTransaction);
+        } catch (error) {
+            record.failed = { name, hash: signed.transactionHash, error: error.message };
+            writeDeploymentRecord(recordPath, record);
+            throw error;
+        }
+        const failure = BigInt(receipt.status) !== 1n ? `${name} creation reverted in ${receipt.transactionHash}`
+            : receipt.contractAddress.toLowerCase() !== addresses[name].toLowerCase() ? `${name} landed at an unpredicted address` : null;
+        record.nextNonce = (nonce + 1n).toString();
+        if (failure) {
+            record.failed = { name, hash: receipt.transactionHash, error: failure };
+            writeDeploymentRecord(recordPath, record);
+            throw new Error(failure);
+        }
         record.transactions[name] = { hash: receipt.transactionHash, block: BigInt(receipt.blockNumber).toString(), gasUsed: BigInt(receipt.gasUsed).toString() };
+        if (name === GRAPH.at(-1)) record.status = 'complete';
+        writeDeploymentRecord(recordPath, record);
         console.log(`${name} ${addresses[name]} ${receipt.transactionHash}`);
         nonce += 1n;
     }
-    fs.writeFileSync(path.join(build, 'rc1-deployment.json'), `${JSON.stringify(record, null, 2)}\n`);
 }
 
 if (require.main === module) {

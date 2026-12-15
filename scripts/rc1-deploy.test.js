@@ -63,3 +63,32 @@ test('deployment cost bounds and Quanta formatting', () => {
     assert.equal(quanta(42_321_270_118_499_556n), '0.042321270118499556');
     assert.equal(quanta(2000n * 10n ** 18n), '2000');
 });
+
+test('a stale or future bootstrap is refused before any creation', () => {
+    const { bootstrapFreshness } = require('./lib/rc1Deploy');
+    const timing = { genesisTime: 1000, secondsPerSlot: 60, freshnessSlots: 768 };
+    const at = slot => 1000 + slot * 60;
+    assert.deepEqual(bootstrapFreshness({ ...timing, bootstrapSlot: 5000, latestTimestamp: at(5000 + 704) }),
+        { currentSlot: '5704', ageSlots: '704', maximumAgeSlots: '704' });
+    assert.throws(() => bootstrapFreshness({ ...timing, bootstrapSlot: 5000, latestTimestamp: at(5000 + 705) }), /705 slots old/);
+    assert.throws(() => bootstrapFreshness({ ...timing, bootstrapSlot: 5000, latestTimestamp: at(5000 + 800) }), /Capture a newer/);
+    assert.throws(() => bootstrapFreshness({ ...timing, bootstrapSlot: 5001, latestTimestamp: at(5000) }), /in the future/);
+});
+
+test('a partial deployment record is kept after each creation and blocks a new run', () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const { assertNoPartialDeployment, writeDeploymentRecord } = require('./lib/rc1Deploy');
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rc1-record-')), 'rc1-deployment.json');
+    assertNoPartialDeployment(file);
+    const record = { status: 'partial', deployer: ORIGIN, addresses: { NativeFinalityVerifier: GO_QRL_CREATE[0] },
+        startNonce: '0', nextNonce: '1', transactions: { NativeFinalityVerifier: { hash: `0x${'ab'.repeat(64)}` } } };
+    writeDeploymentRecord(file, record);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), record);
+    assert.throws(() => assertNoPartialDeployment(file),
+        error => /partial deployment/.test(error.message) && error.message.includes(GO_QRL_CREATE[0]) &&
+            /nonce reached 1/.test(error.message) && /move it aside/.test(error.message));
+    writeDeploymentRecord(file, { ...record, status: 'complete' });
+    assertNoPartialDeployment(file);
+});
