@@ -22,6 +22,8 @@
   "author": "QuantaPool",
   "license": "MIT",
   "overrides": {
-    "qs": "6.16.0"
+    "qs": "6.16.0",
+    "@theqrl/wallet.js": "6.4.0",
+    "@theqrl/mldsa87": "2.2.1"
   }
 }
