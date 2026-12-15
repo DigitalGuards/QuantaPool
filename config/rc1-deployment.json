@@ -12,5 +12,5 @@
     "operatorPreparationQuanta": "2000",
     "pooledTopUpQuanta": "38000"
   },
-  "blockedBy": "The RC1 ML-DSA-87 precompile verifies 64-byte digests while Qrysm signs 32-byte SSZ signing roots, so the finality verifier and the validator gate cannot authenticate any consensus signature on RC1 (native/proofs/signature_rc1_test.go). Deploy after upstream accepts 32-byte roots in the precompile or signs 64-byte consensus messages."
+  "blockedBy": "The RC1 ML-DSA-87 precompile verifies 64-byte digests while Qrysm signs 32-byte SSZ signing roots, so the finality verifier and the validator gate cannot authenticate any consensus signature on RC1 (native/proofs/signature_rc1_test.go). Deploy after a precompile verifies 32-byte roots (proposed: a verifier with an explicit message length at 0x08, theQRL/go-qrl#146) and the finality verifier and the validator gate call it."
 }
