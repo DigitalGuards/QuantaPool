@@ -122,7 +122,7 @@ variable "native_pool_address" {
 variable "qrl_rpc_url" {
   description = "QRL RPC endpoint URL"
   type        = string
-  default     = "https://qrlwallet.com/api/qrl-rpc/testnet"
+  default     = "https://qrlwallet.com/api/qrl-rpc/rc1"
 }
 
 # Security: IP allowlists

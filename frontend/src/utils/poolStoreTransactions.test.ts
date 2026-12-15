@@ -40,8 +40,8 @@ const Store = module.exports.PoolStore;
 const address = `Q${"11".repeat(64)}`;
 const secondAddress = `Q${"22".repeat(64)}`;
 const poolAddress = `Q${"33".repeat(64)}`;
-const oldHash = `0x${"aa".repeat(32)}`;
-const newHash = `0x${"bb".repeat(32)}`;
+const oldHash = `0x${"aa".repeat(64)}`;
+const newHash = `0x${"bb".repeat(64)}`;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -90,7 +90,7 @@ function fixture() {
     request: async (request): Promise<unknown> => {
       requests.push(request);
       const { method } = request;
-      if (method === "qrl_chainId") return "0x539";
+      if (method === "qrl_chainId") return "0x7e7e";
       assert.equal(method, "qrl_sendTransaction");
       const index = sendCount++;
       assert(index < sends.length, "unexpected duplicate send");
@@ -104,7 +104,7 @@ function fixture() {
   store.network = {
     ...store.network,
     configured: true,
-    chainId: 1337n,
+    chainId: 32382n,
     contracts: { nativePool: poolAddress },
   };
   internal.verifyReadNetwork = async () => {};
@@ -398,70 +398,70 @@ const actions: {
   {
     name: "deposit",
     send: (s) => s.stake("0.000000000000000017"),
-    data: "0xd0e30db0",
+    data: "0xf7313694",
     cashFlow: true,
     value: 17n,
   },
   {
     name: "withdrawal",
     send: (s) => s.requestUnstake("0.000000000000000017"),
-    data: `0x9ee679e8${amountWord}`,
+    data: `0x7015c3d2${amountWord}`,
     cashFlow: false,
     value: 0n,
   },
   {
     name: "rewards",
     send: (s) => s.requestRewards("0.000000000000000017"),
-    data: `0xee0b4bee${amountWord}`,
+    data: `0xf65f80aa${amountWord}`,
     cashFlow: false,
     value: 0n,
   },
   {
     name: "full withdrawal",
     send: (s) => s.requestUnstake("", true),
-    data: `0x9ee679e8${fullWord}`,
+    data: `0x7015c3d2${fullWord}`,
     cashFlow: false,
     value: 0n,
   },
   {
     name: "full rewards",
     send: (s) => s.requestRewards("", true),
-    data: `0xee0b4bee${fullWord}`,
+    data: `0xf65f80aa${fullWord}`,
     cashFlow: false,
     value: 0n,
   },
   {
     name: "claim",
     send: (s) => s.claim(),
-    data: "0x4e71d92d",
+    data: "0x1891873a",
     cashFlow: true,
     value: 0n,
   },
   {
     name: "recovery claim",
     send: (s) => s.claimRecovery(),
-    data: "0xfaefde97",
+    data: "0x72415aa1",
     cashFlow: true,
     value: 0n,
   },
   {
     name: "begin recovery",
     send: (s) => s.beginRecovery(),
-    data: "0xba744fe6",
+    data: "0xd74e381b",
     cashFlow: false,
     value: 0n,
   },
   {
     name: "pending refund",
     send: (s) => s.cancelPending(17n),
-    data: `0x5588fdf1${amountWord}`,
+    data: `0x6fb15817${amountWord}`,
     cashFlow: true,
     value: 0n,
   },
   {
     name: "cancel request",
     send: (s) => s.cancelRequest(),
-    data: "0x851b16f5",
+    data: "0x60b3117b",
     cashFlow: false,
     value: 0n,
   },
@@ -480,7 +480,7 @@ for (const transport of ["extension", "relay"] as const) {
         from: address,
         to: poolAddress,
         data: action.data,
-        chainId: "0x539",
+        chainId: "0x7e7e",
       };
       const expected =
         transport === "extension"
@@ -575,13 +575,13 @@ void test("malformed gas and block responses prevent wallet sends", async () => 
 });
 
 void test("malformed and changed wallet chains reject before signing", async () => {
-  for (const chain of [null, {}, [], "", true, 1.5, 1338n]) {
+  for (const chain of [null, {}, [], "", true, 1.5, 32383n]) {
     for (const changedAt of [1, 2]) {
       const f = fixture();
       let calls = 0;
       f.provider.request = async ({ method }) => {
         assert.equal(method, "qrl_chainId");
-        return ++calls === changedAt ? chain : "0x539";
+        return ++calls === changedAt ? chain : "0x7e7e";
       };
       assert.equal(await f.send("Invalid wallet chain"), false);
       assert.equal(f.store.tx.state, "failed");
@@ -744,12 +744,14 @@ void test("position and request response guards reject malformed fields", async 
   });
 });
 
-// The VM64 topic of DepositQueued(address,uint256,uint256) as
-// encodeEventSignature returns it since @theqrl/web3 2.0.0: the keccak hash in
-// the high 32 bytes and zeros in the low 32 bytes.
+// keccak256 of DepositQueued(address,uint256,uint256), the bare 32-byte
+// topic of @theqrl/web3 1.x, and the 64-byte Keccak-512 topic that Hyperion
+// 0.4.0 contracts emit on QRL v2.0 RC1 and @theqrl/web3 6 computes.
 const eventHash =
   "0xff465791f48805b0254fc0e26cc605e27ef7706d8ee0cf018f8696f58db83679";
-const eventSignature = eventHash + "00".repeat(32);
+const eventSignature =
+  "0x96ef5dbc2d2654531532e4e2ea911ed82384df9bf16915a8c8e2d96008fe0c22" +
+  "d3bff820aa46d9868812dc419106e9bbd45742f91d42df63055d37fc3cd72389";
 const nativeLog = {
   address: poolAddress,
   topics: [

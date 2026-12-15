@@ -175,7 +175,7 @@ staking-deposit-cli submit \
   --validator-keys-dir validator_keys \
   --qrl-seed-file seed.txt \
   --deposit-contract Q4242424242424242424242424242424242424242 \
-  --http-web3provider https://qrlwallet.com/api/qrl-rpc/testnet
+  --http-web3provider https://qrlwallet.com/api/qrl-rpc/rc1
 ```
 
 ### Generated Files

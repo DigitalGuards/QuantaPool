@@ -5,9 +5,9 @@
 environment: testnet
 
 # QRL network configuration
-qrl_chain_id: 1337
-qrl_network: testnet
-qrl_rpc_url: "https://qrlwallet.com/api/qrl-rpc/testnet"
+qrl_chain_id: 32382
+qrl_network: rc1
+qrl_rpc_url: "https://qrlwallet.com/api/qrl-rpc/rc1"
 
 # Supply native_pool_address and qrl_chain_id in local deployment variables.
 

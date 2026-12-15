@@ -4,7 +4,6 @@ import { PoolStore } from "./poolStore";
 
 configure({
   enforceActions: "never",
-  useProxies: "always",
 });
 
 class RootStore {

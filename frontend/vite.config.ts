@@ -19,23 +19,30 @@ export default defineConfig(({ mode }) => ({
       process: "rollup-plugin-node-polyfills/polyfills/process-es6",
     },
   },
-  esbuild: {
-    drop: mode === "production" ? ["console", "debugger"] : [],
-  },
   optimizeDeps: {
     include: ["buffer", "process", "events", "util"],
   },
   build: {
-    rollupOptions: {
-      plugins: [nodePolyfills()],
+    rolldownOptions: {
+      plugins: [nodePolyfills(mode)],
       output: {
-        manualChunks(id: string) {
-          if (id.includes("@radix-ui")) return "vendor-radix";
-          // ~600 KB of post-quantum crypto - keep out of the initial chunk
-          if (id.includes("@theqrl/web3")) return "vendor-qrl-web3";
-          if (id.includes("mobx")) return "vendor-mobx";
-          if (id.includes("react-dom/")) return "vendor-react-dom";
-          return undefined;
+        // Production bundles carry no console output or debugger statements.
+        ...(mode === "production"
+          ? {
+              minify: {
+                compress: { dropConsole: true, dropDebugger: true },
+                mangle: true,
+              },
+            }
+          : {}),
+        codeSplitting: {
+          groups: [
+            { name: "vendor-radix", test: /@radix-ui/ },
+            // ~600 KB of post-quantum crypto - keep out of the initial chunk
+            { name: "vendor-qrl-web3", test: /@theqrl\/web3/ },
+            { name: "vendor-mobx", test: /mobx/ },
+            { name: "vendor-react-dom", test: /react-dom\// },
+          ],
         },
       },
     },

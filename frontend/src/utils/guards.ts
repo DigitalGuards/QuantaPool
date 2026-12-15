@@ -49,8 +49,9 @@ export function isHexData(value: unknown): value is string {
   return typeof value === "string" && /^0x(?:[0-9a-fA-F]{2})*$/.test(value);
 }
 
+/** QRL v2.0 (RC1) transaction hashes are 64 bytes: 0x plus 128 hex digits. */
 export function isTransactionHash(value: unknown): value is string {
-  return typeof value === "string" && /^0x[0-9a-fA-F]{64}$/.test(value);
+  return typeof value === "string" && /^0x[0-9a-fA-F]{128}$/.test(value);
 }
 
 export function readTransactionHash(value: unknown): string {
