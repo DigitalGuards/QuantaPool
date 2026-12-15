@@ -13,9 +13,9 @@ pragma hyperion >=0.0;
  *
  *      QRL v2.0 RC1 Testnet (go-qrl e5709759, qrysm 4224177a): committee
  *      members sign 32-byte SSZ signing roots, while the RC1 ML-DSA-87
- *      precompile verifies a 64-byte message only. The root is passed as the
- *      64-byte digest followed by 32 zero bytes, and on RC1 no committee
- *      signature verifies: submit() fails closed until upstream verifies
+ *      precompile verifies a 64-byte message only. The root fills the first
+ *      32 bytes of the 64-byte digest and the last 32 bytes are zero, so on
+ *      RC1 no committee signature verifies: submit() fails closed until upstream verifies
  *      32-byte roots in this layout. Proposal ids and key hashes are Keccak-512.
  */
 contract NativeFinalityVerifier {
