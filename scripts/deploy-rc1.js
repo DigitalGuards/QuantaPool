@@ -108,6 +108,8 @@ function measureGas(bootstrap, config) {
         { name: 'canonical deposit at its RC1 address', op: 'fixture-predeploy', id: 'deposit', source: '@depositCopy', target: network.canonicalDepositAddress },
         ...GRAPH.map(name => ({ name, op: 'deploy', id: name, artifact: name, args: args[name] })),
         { name: 'predicted pool', op: 'call', target: '@NativeValidatorGate', method: 'pool', args: [], want: [addresses.NativeQrlPool] },
+        { name: 'predicted account-proof verifier', op: 'call', target: '@NativePortfolioVerifier', method: 'accountProofs', args: [],
+            want: [addresses.NativeAccountProofVerifier] },
     ];
     const plan = { origin, accounts: { [origin]: '1000000000000000000000000' }, time, steps };
     const planPath = path.join(build, 'rc1-deploy-gas-plan.json');

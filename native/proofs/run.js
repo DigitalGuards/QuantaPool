@@ -72,6 +72,7 @@ for (const [name, fixtureName, build] of [['portfolio', 'portfolio-fixtures', po
     const planPath = path.join(output, 'rc1-account-plan.json');
     const reportPath = path.join(output, 'rc1-account-report.json');
     const plan = rc1AccountPlan(JSON.parse(fs.readFileSync(path.join(__dirname, 'testdata/rc1-account-proofs.json'))));
+    plan.steps[0].artifact = path.relative(output, path.join(artifacts, 'NativeAccountProofVerifier'));
     fs.writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\n`);
     const result = execFileSync(path.join(artifacts, 'execution'), ['-plan', planPath, '-report', reportPath], { encoding: 'utf8' });
     fs.writeFileSync(path.join(output, 'rc1-account-run.log'), result);

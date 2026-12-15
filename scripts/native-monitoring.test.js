@@ -4,13 +4,13 @@ const { loadConfig } = require('../monitoring/contract-exporter/src/config');
 const { ContractMonitor, POOL_ABI, FINALITY_ABI, PORTFOLIO_ABI } = require('../monitoring/contract-exporter/src/contracts');
 
 const poolAddress = `Q${'11'.repeat(64)}`;
-const fixture = () => ({ QRL_RPC_URL: 'http://127.0.0.1:12345', QRL_CHAIN_ID: '3151916', NATIVE_POOL_ADDRESS: poolAddress });
+const fixture = () => ({ QRL_RPC_URL: 'http://127.0.0.1:12345', QRL_CHAIN_ID: '32382', NATIVE_POOL_ADDRESS: poolAddress });
 
 test('monitoring requires explicit native deployment identity', () => {
     assert.throws(() => loadConfig({}));
     assert.throws(() => loadConfig({ ...fixture(), NATIVE_POOL_ADDRESS: `Q${'11'.repeat(20)}` }));
     assert.throws(() => loadConfig({ ...fixture(), QRL_CHAIN_ID: '0' }));
-    assert.equal(loadConfig(fixture()).chainId, 3151916n);
+    assert.equal(loadConfig(fixture()).chainId, 32382n);
 });
 
 test('native monitoring has read-only contract interfaces and samples one block', async () => {
@@ -28,7 +28,7 @@ test('native monitoring has read-only contract interfaces and samples one block'
             })]));
         }
     }
-    const web3 = { qrl: { Contract, getChainId: async () => 3151916n,
+    const web3 = { qrl: { Contract, getChainId: async () => 32382n,
         getCode: async () => '0x1234', getBlockNumber: async () => 99n } };
     const measured = {};
     const metrics = { qrlFields: new Set(['pendingTotal']) };
@@ -71,7 +71,7 @@ test('native monitoring scrapes one block through the installed QRL web3 client'
     };
     const methods = new Map([...POOL_ABI, ...FINALITY_ABI, ...PORTFOLIO_ABI].map(method => [
         coder.encodeFunctionSignature(`${method.name}()`), method]));
-    let chainId = 3151916n;
+    let chainId = 32382n;
     const calls = [];
     const answer = ({ method, params }) => {
         if (method === 'qrl_chainId') return `0x${chainId.toString(16)}`;

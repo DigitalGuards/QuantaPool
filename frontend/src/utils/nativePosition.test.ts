@@ -32,9 +32,9 @@ void test("value, principal shortfall and reward display never round into extra 
 });
 
 void test("wallet and RPC chain IDs normalize without floating-point loss", () => {
-  assert.equal(readChainId("0x30182c"), 3151916n);
-  assert.equal(readChainId("3151916"), 3151916n);
-  assert.equal(readChainId(3151916), 3151916n);
+  assert.equal(readChainId("0x7e7e"), 32382n);
+  assert.equal(readChainId("32382"), 32382n);
+  assert.equal(readChainId(32382), 32382n);
   assert.equal(readChainId("9007199254740993"), 9007199254740993n);
   for (const value of [
     undefined,

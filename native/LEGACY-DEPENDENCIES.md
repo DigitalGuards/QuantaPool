@@ -28,7 +28,6 @@ These are file locations, not evidence of a runtime token dependency. Counts inc
 | Path | Classification | Matching lines |
 |---|---|---|
 | `README.md` | Explicit removal statement, inventory or internal accounting terminology | 3 |
-| `docs/QUANTAPOOL-FEE-SECURITY-REVIEW-2026-08-28.md` | Explicitly historical record | 13, 15, 24, 25, 45, 63, 65, 79, 91, 126, 164, 175, 176, 189, 192 |
 | `docs/architecture.md` | Explicit removal statement, inventory or internal accounting terminology | 90 |
 | `native/RETIRED-FILES.json` | Explicit removal statement, inventory or internal accounting terminology | 11, 14, 19, 29, 30, 33 |
 | `native/proofs/go.mod` | Explicit removal statement, inventory or internal accounting terminology | 12 |
