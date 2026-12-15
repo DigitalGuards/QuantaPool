@@ -135,6 +135,19 @@ abstract contract NativeLedger {
 
     function _min(uint256 a, uint256 b) internal pure returns (uint256) { return a < b ? a : b; }
 
+    /// @dev Native values and balances are uint512 on QRL v2. Ledger amounts
+    ///      stay uint256, far above the native supply, so every product of
+    ///      two amounts is exact in the uint512 intermediates. Wider native
+    ///      values revert; nothing is truncated.
+    function _amount(uint512 value) internal pure returns (uint256) {
+        require(value <= uint512(type(uint256).max), "native amount bound");
+        return uint256(value);
+    }
+
+    function _cash() internal view returns (uint256) {
+        return _amount(address(this).balance);
+    }
+
     function _mulDiv(uint256 x, uint256 y, uint256 denominator, bool roundUp) internal pure returns (uint256) {
         require(denominator != 0, "zero denominator");
         uint512 product = uint512(x) * uint512(y);
@@ -214,9 +227,10 @@ abstract contract NativeLedger {
 
     function deposit() external payable guarded returns (uint256) {
         _normalOpen();
-        require(msg.value >= minDeposit, "minimum deposit");
-        _recordExternalDeposit(msg.value);
-        return _addPendingDeposit(msg.sender, msg.value);
+        uint256 amount = _amount(msg.value);
+        require(amount >= minDeposit, "minimum deposit");
+        _recordExternalDeposit(amount);
+        return _addPendingDeposit(msg.sender, amount);
     }
 
     function cancelPending(uint256 id) external guarded {
@@ -452,12 +466,13 @@ abstract contract NativeLedger {
     }
 
     function _assertCashReserves() private view {
-        require(address(this).balance >= pendingTotal + claimReserve + feeReserve + orphanCash, "cash reserves underbacked");
+        require(_cash() >= pendingTotal + claimReserve + feeReserve + orphanCash, "cash reserves underbacked");
     }
 
     function freeCash() public view returns (uint256) {
         uint256 reserved = pendingTotal + claimReserve + feeReserve + orphanCash;
-        return address(this).balance > reserved ? address(this).balance - reserved : 0;
+        uint256 cash = _cash();
+        return cash > reserved ? cash - reserved : 0;
     }
 
     function _send(address beneficiary, uint256 amount) private {

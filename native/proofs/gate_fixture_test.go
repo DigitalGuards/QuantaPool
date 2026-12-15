@@ -79,10 +79,10 @@ func testGateFixture(t *testing.T, mode, output string) {
 	Must(s.AppendBalance(2000000000000))
 	account, err := rlp.EncodeToBytes(&types.StateAccount{Nonce: 1, Balance: big.NewInt(0), Root: types.EmptyRootHash, CodeHash: types.EmptyCodeHash.Bytes()})
 	Must(err)
-	node, err := rlp.EncodeToBytes([][]byte{append([]byte{0x20}, crypto.Keccak256(pool.Bytes())...), account})
+	node, err := rlp.EncodeToBytes([][]byte{append([]byte{0x20}, crypto.Keccak512(pool.Bytes())...), account})
 	Must(err)
 	h := s.ToProto().(*pb.BeaconStateZond).LatestExecutionPayloadHeader
-	h.StateRoot = crypto.Keccak256(node)
+	h.StateRoot = crypto.Keccak512(node)
 	h.BlockNumber = 80
 	wrapped, err := consensus.WrappedExecutionPayloadHeaderZond(h, 0)
 	Must(err)
@@ -141,9 +141,9 @@ func testGateFixture(t *testing.T, mode, output string) {
 		amount := new(big.Int).Mul(new(big.Int).SetUint64(point.cash), big.NewInt(1000000000000000000))
 		a, err := rlp.EncodeToBytes(&types.StateAccount{Nonce: 1, Balance: amount, Root: types.EmptyRootHash, CodeHash: types.EmptyCodeHash.Bytes()})
 		Must(err)
-		n, err := rlp.EncodeToBytes([][]byte{append([]byte{0x20}, crypto.Keccak256(pool.Bytes())...), a})
+		n, err := rlp.EncodeToBytes([][]byte{append([]byte{0x20}, crypto.Keccak512(pool.Bytes())...), a})
 		Must(err)
-		h.StateRoot = crypto.Keccak256(n)
+		h.StateRoot = crypto.Keccak512(n)
 		h.BlockNumber = point.slot
 		if mode == "same-cutoff" && point.slot == 144 {
 			h.BlockNumber = 128

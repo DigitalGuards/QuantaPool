@@ -11,7 +11,8 @@
     "test:tooling": "node --test scripts/*.test.js",
     "test:vm": "node native/testing/run.js",
     "test:proofs": "node native/proofs/run.js",
-    "test:finality": "node native/finality/run.js"
+    "test:finality": "node native/finality/run.js",
+    "deploy:rc1": "node scripts/deploy-rc1.js"
   },
   "keywords": [
     "qrl",

@@ -50,7 +50,7 @@ for (const transport of ["extension", "relay"] as const) {
         to,
         value,
         data: "0x12345678",
-        chainId: 3151916n,
+        chainId: 32382n,
         transport,
         cashFlow: true,
       };
@@ -64,7 +64,7 @@ for (const transport of ["extension", "relay"] as const) {
       assert.equal(tx.from, from);
       assert.equal(tx.to, to);
       assert.equal(tx.data, request.data);
-      assert.equal(tx.chainId, "0x30182c");
+      assert.equal(tx.chainId, "0x7e7e");
       assert(typeof tx.gas === "string" || typeof tx.gas === "number");
       assert.equal(BigInt(tx.gas), 300_000n);
       if (transport === "relay") {
@@ -99,7 +99,7 @@ for (const transport of ["extension", "relay"] as const) {
           to,
           value: 0n,
           data: "0x12345678",
-          chainId: 3151916n,
+          chainId: 32382n,
           transport,
           cashFlow: true,
         },

@@ -14,6 +14,6 @@ The pool has four immutable core contracts and an optional immutable checkpoint 
 
 No operator process receives user principal or consensus withdrawal proceeds in an EOA. Validator funding passes atomically through the immutable gate to the pinned canonical deposit contract. Consensus withdrawals use the pool recipient authenticated before funding. The operator's own preparation capital remains a separate risk before adoption.
 
-Local tests use the [reviewed source lock](../../native/network/source-lock.json). Published node images and historical provisioning commands are not evidence that a deployment uses those sources. The local harness verifies actual Docker loopback mappings, execution and beacon identities, canonical deposit runtime and compiler provenance.
+Tests use the [reviewed source pins](../../config/qrl-upstream-sources.json). Published node images and historical provisioning commands are not evidence that a deployment uses those sources. The RC1 deployment script checks the network's chain, genesis hash and canonical deposit runtime and the compiler provenance before it measures or sends anything.
 
 Hosted RPC access, historical block availability, proof-building capacity and gas funding are liveness dependencies. Sampled committee honesty, the initial checkpoint and supported fork policy are verifier trust assumptions. None is replaced by a monitoring alert or agreement between RPC servers.

@@ -8,7 +8,7 @@ contract ClaimReceiverFixture {
     bool public rejectPayment;
     bool public attemptCallback;
     bool public callbackBlocked;
-    uint256 public received;
+    uint512 public received;
 
     constructor(address target) { ledger = NativeLedger(payable(target)); }
     function configure(bool reject, bool callback) external {

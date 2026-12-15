@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-3.0
+pragma hyperion >=0.0;
+
+import "./NativeAccountProof.hyp";
+
+/// @notice Stateless Keccak-512 account-trie verifier for the portfolio.
+/// @dev The portfolio creates exactly one instance in its own constructor, so
+///      the binding needs no deployer input. It holds no state, funds or roles.
+///      It exists only to keep the portfolio under the 24,576-byte runtime limit.
+contract NativeAccountProofVerifier {
+    function accountBalance(bytes64 root, address account, bytes[] calldata proof) external pure returns (uint256) {
+        return NativeAccountProof.balance(root, account, proof);
+    }
+}

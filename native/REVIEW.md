@@ -1,5 +1,7 @@
 # Native pool defensive source review
 
+> **Pre-port record.** This review covers the September 2026 sources and their local network. The RC1 port of 15 December 2026 changed word sizes, hashing and proof formats and removed that network; this record does not cover the ported code. See the RC1 section of [the implementation report](IMPLEMENTATION.md).
+
 Review date: 2026-09-15. Scope: the seven contracts under `native/contracts/`, their accounting reference model, and the existing ledger, portfolio, gate and adapter test plans. The initial assessment was a bounded source review. The subsequent M1 constructor fix and synthetic native-VM regression execution are recorded separately below. The reviewer performed no network transactions or live state changes.
 
 The initial review identified the deployment-configuration gap below. Follow-up review identified pool-specific recovery and validator-enrollment defects, now addressed in the source candidate with executed VM regressions. The original funded local graph predates these later runtime changes. The candidate's trusted initial checkpoint, sampled committee certificate, fixed fork, public exit availability, and execution-tip routing constraints remain separate documented product assumptions.

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0
 pragma hyperion >=0.0;
 
-/// @dev Canonical Qrysm 64-byte-address SSZ primitives. Fixed limits match the
-///      pinned mainnet/develop layout: 16 deposits and withdrawals per block.
+/// @dev Canonical Qrysm SSZ primitives of the QRL v2.0 RC1 Testnet (qrysm
+///      4224177a): 64-byte addresses, 64-byte RANDAO commitments and 64-byte
+///      execution roots, each hashed as two 32-byte chunks. Beacon roots stay
+///      32-byte SHA-256. Fixed limits match the pinned layout: 16 deposits and
+///      withdrawals per block.
 library NativeSSZ {
     uint256 private constant VALIDATOR_LIMIT = uint256(1) << 40;
 
@@ -24,7 +27,7 @@ library NativeSSZ {
         uint64 activationEpoch;
         uint64 exitEpoch;
         uint64 withdrawableEpoch;
-        bytes32 randaoCommitment;
+        bytes64 randaoCommitment;
         bytes32[] validatorBranch;
         bytes32 balanceChunk;
         bytes32[] balanceBranch;
@@ -43,7 +46,7 @@ library NativeSSZ {
         bytes32 publicKeyRoot;
         bytes32 withdrawalRecipientRoot;
         uint64 amountShor;
-        bytes32 randaoCommitment;
+        bytes64 randaoCommitment;
         bytes32 signatureRoot;
         bytes32 depositProofRoot;
     }
@@ -82,7 +85,7 @@ library NativeSSZ {
         nodes[5] = uint64Root(witness.activationEpoch);
         nodes[6] = uint64Root(witness.exitEpoch);
         nodes[7] = uint64Root(witness.withdrawableEpoch);
-        nodes[8] = witness.randaoCommitment;
+        nodes[8] = bytes64Root(witness.randaoCommitment);
         return merkle16(nodes);
     }
 
@@ -96,7 +99,7 @@ library NativeSSZ {
             witness.balanceBranch[38] == uint64Root(count), "invalid registry list length");
         branch(stateRoot, validatorRoot(witness), (uint256(43) << 41) + witness.index, witness.validatorBranch);
         branch(stateRoot, witness.balanceChunk, (uint256(44) << 39) + witness.index / 4, witness.balanceBranch);
-        require(keccak256(witness.withdrawalRecipient) == keccak256(abi.encodePacked(recipient)), "wrong canonical recipient");
+        require(keccak512(witness.withdrawalRecipient) == keccak512(abi.encodePacked(recipient)), "wrong canonical recipient");
         return uint64At(witness.balanceChunk, (witness.index % 4) * 8);
     }
 
@@ -121,7 +124,7 @@ library NativeSSZ {
             DepositSummary calldata value = deposits[i];
             bytes32 left = sha256(abi.encodePacked(
                 sha256(abi.encodePacked(value.publicKeyRoot, value.withdrawalRecipientRoot)),
-                sha256(abi.encodePacked(uint64Root(value.amountShor), value.randaoCommitment))
+                sha256(abi.encodePacked(uint64Root(value.amountShor), bytes64Root(value.randaoCommitment)))
             ));
             bytes32 right = sha256(abi.encodePacked(
                 sha256(abi.encodePacked(value.signatureRoot, bytes32(0))),
@@ -130,6 +133,11 @@ library NativeSSZ {
             nodes[i] = sha256(abi.encodePacked(value.depositProofRoot, sha256(abi.encodePacked(left, right))));
         }
         return sha256(abi.encodePacked(merkle16(nodes), uint64Root(uint64(deposits.length))));
+    }
+
+    /// @dev SSZ root of a 64-byte vector: SHA-256 of its two 32-byte chunks.
+    function bytes64Root(bytes64 value) internal pure returns (bytes32) {
+        return sha256(abi.encodePacked(value));
     }
 
     function uint64Root(uint64 value) internal pure returns (bytes32) {

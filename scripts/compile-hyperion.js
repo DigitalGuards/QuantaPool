@@ -8,18 +8,20 @@ const hyperionContractsDir = path.join(repoRoot, 'native', 'contracts');
 const hyperionArtifactsDir = path.join(repoRoot, 'build', 'native');
 const toolchainConfigPath = path.join(repoRoot, 'config', 'hyperion-toolchain.json');
 const toolchain = JSON.parse(fs.readFileSync(toolchainConfigPath, 'utf8'));
-const compilerBinary =
-    process.env.HYPERION_COMPILER ||
-    process.env.HYPC_BIN ||
-    path.join(repoRoot, 'findings/native-network-20260915/sources/hyperion/build/hypc/hypc');
+// The pinned release binary is checked by version and SHA-256 below; set
+// HYPERION_COMPILER when it is not the hypc on PATH.
+const { compilerPath } = require('./lib/compiler');
 const optimizerRuns = '1';
-const maxRuntimeCodeBytes = 24_576;
+// go-qrl e5709759 params.MaxCodeSize and MaxInitCodeSize (2 x MaxCodeSize).
+const maxRuntimeCodeBytes = toolchain.maximumRuntimeBytes;
+const maxInitCodeBytes = 2 * maxRuntimeCodeBytes;
 
 function sha256File(filePath) {
     return createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }
 
 function ensureCompilerAvailable() {
+    const compilerBinary = compilerPath();
     const result = spawnSync(compilerBinary, ['--version'], { encoding: 'utf8' });
 
     if (result.error && result.error.code === 'ENOENT') {
@@ -48,7 +50,7 @@ function ensureCompilerAvailable() {
         );
     }
 
-    return { versionOutput, compilerSha256 };
+    return { compilerBinary, versionOutput, compilerSha256 };
 }
 
 function discoverPrimaryContractName(source) {
@@ -76,7 +78,7 @@ function compileSources(selectedSources = []) {
     const sourceHashes = fingerprintSources();
 
     const availableSources = ['NativeFinalityVerifier.hyp', 'NativePortfolioVerifier.hyp',
-        'NativeValidatorGate.hyp', 'NativeQrlPool.hyp'];
+        'NativeValidatorGate.hyp', 'NativeQrlPool.hyp', 'NativeCheckpointExecutor.hyp'];
 
     const sourceFiles = selectedSources.length > 0
         ? selectedSources.map(file => (file.endsWith('.hyp') ? file : `${file}.hyp`))
@@ -107,9 +109,9 @@ function compileSources(selectedSources = []) {
         const source = fs.readFileSync(sourcePath, 'utf8');
         const contractName = discoverPrimaryContractName(source);
 
-        console.log(`Compiling ${sourceFile} with ${compilerBinary}...`);
+        console.log(`Compiling ${sourceFile} with ${compilerIdentity.compilerBinary}...`);
         execFileSync(
-            compilerBinary,
+            compilerIdentity.compilerBinary,
             [
                 '--abi',
                 '--bin',
@@ -141,6 +143,14 @@ function compileSources(selectedSources = []) {
                     `${maxRuntimeCodeBytes}-byte deployment limit`
             );
         }
+        const creationCodeBytes =
+            fs.readFileSync(path.join(hyperionArtifactsDir, `${contractName}.bin`), 'utf8').trim().length / 2;
+        if (creationCodeBytes > maxInitCodeBytes) {
+            throw new Error(
+                `${contractName} creation code is ${creationCodeBytes} bytes and exceeds go-qrl's ` +
+                    `${maxInitCodeBytes}-byte init code limit`
+            );
+        }
 
         manifest.contracts.push({
             sourceFile,
@@ -149,6 +159,7 @@ function compileSources(selectedSources = []) {
             binFile: `${contractName}.bin`,
             runtimeBinFile,
             runtimeCodeBytes,
+            creationCodeBytes,
             abiSha256: sha256File(path.join(hyperionArtifactsDir, `${contractName}.abi`)),
             creationSha256: sha256File(path.join(hyperionArtifactsDir, `${contractName}.bin`)),
             runtimeSha256: sha256File(path.join(hyperionArtifactsDir, runtimeBinFile))

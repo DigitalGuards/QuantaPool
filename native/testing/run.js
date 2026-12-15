@@ -9,11 +9,13 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../..');
 const output = path.join(root, 'build/native');
 const toolchain = JSON.parse(fs.readFileSync(path.join(root, 'config/hyperion-toolchain.json')));
-const sourceLock = JSON.parse(fs.readFileSync(path.join(root, 'native/network/source-lock.json')));
-const compiler =
-  process.env.HYPERION_COMPILER ||
-  process.env.HYPC_BIN ||
-  path.join(root, 'findings/native-network-20260915/sources/hyperion/build/hypc/hypc');
+const upstream = JSON.parse(fs.readFileSync(path.join(root, 'config/qrl-upstream-sources.json')));
+const sourceLock = {
+  'go-qrl': upstream.repositories['go-qrl'].commit,
+  goBuildToolchain: upstream.network.goBuildToolchain,
+};
+const { compilerPath } = require('../../scripts/lib/compiler');
+const compiler = compilerPath();
 fs.mkdirSync(output, { recursive: true });
 
 function run(command, args, options = {}) {

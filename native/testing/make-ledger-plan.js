@@ -556,6 +556,86 @@ scenarios.push({
   plan: 'ledger-callback-plan.json',
   steps: callbackSteps.length,
 });
+// QRL v2 native values and balances are 512-bit words; ledger amounts are
+// uint256. These steps pin the boundary: wider native values fail closed,
+// the largest exact first admission is accepted, an admission that would
+// overflow total shares waits refundable, and the uint512 mulDiv intermediate
+// stays exact at the uint256 maximum.
+const WORD = 1n << 256n;
+const MAX = WORD - 1n;
+const SHARE_SCALE = 10n ** 27n;
+const LARGEST = MAX / SHARE_SCALE;
+const mulDiv = (x, y, d, up) => (x * y) / d + (up && (x * y) % d !== 0n ? 1n : 0n);
+const extremeSteps = [
+  { op: 'deploy', id: 'ledger', artifact: 'LedgerFixture', args: [F] },
+  { op: 'call', target: '@ledger', method: 'deposit', value: String(WORD), revert: 'native amount bound' },
+  { op: 'call', target: '@ledger', method: 'deposit', value: String(LARGEST), want: ['0'] },
+  { op: 'time', time: 2 },
+  { op: 'time', time: 3 },
+  { op: 'call', target: '@ledger', method: 'setCheckpoint', args: ['1', '2', String(LARGEST), '0'] },
+  { op: 'call', target: '@ledger', method: 'settleCheckpoint' },
+  { op: 'call', target: '@ledger', method: 'activateDeposits', args: ['16'], want: ['1'] },
+  { op: 'call', target: '@ledger', method: 'processQueue', args: ['16'], want: ['0'] },
+  { op: 'call', target: '@ledger', method: 'totalShares', want: [String(LARGEST * SHARE_SCALE)] },
+  { op: 'call', target: '@ledger', method: 'positionValue', args: [A], want: [String(LARGEST)] },
+  { op: 'call', target: '@ledger', method: 'deposit', from: B, value: '1', want: ['1'] },
+  { op: 'time', time: 4 },
+  { op: 'time', time: 5 },
+  { op: 'call', target: '@ledger', method: 'setCheckpoint', args: ['2', '4', String(LARGEST + 1n), '0'] },
+  { op: 'call', target: '@ledger', method: 'settleCheckpoint' },
+  { op: 'call', target: '@ledger', method: 'activateDeposits', args: ['16'], want: ['0'] },
+  { op: 'call', target: '@ledger', method: 'pendingTotal', want: ['1'] },
+  { op: 'call', target: '@ledger', method: 'totalShares', want: [String(LARGEST * SHARE_SCALE)] },
+  { op: 'call', target: '@ledger', method: 'processQueue', args: ['16'], want: ['0'] },
+  { op: 'call', target: '@ledger', method: 'cancelPending', from: B, args: ['1'] },
+  { op: 'call', target: '@ledger', method: 'pendingTotal', want: ['0'] },
+  { op: 'balance', target: B, value: String(WORD * 2n) },
+  { op: 'call', target: '@ledger', method: 'fixtureCashCredit', value: String(WORD) },
+  { op: 'balance', target: '@ledger', value: String(LARGEST + WORD) },
+  { op: 'call', target: '@ledger', method: 'freeCash', revert: 'native amount bound' },
+  { op: 'call', target: '@ledger', method: 'requestWithdrawal', args: [String(MAX)], want: ['0'] },
+  { op: 'time', time: 6 },
+  { op: 'time', time: 7 },
+  { op: 'call', target: '@ledger', method: 'setCheckpoint', args: ['3', '6', String(LARGEST), '0'] },
+  { op: 'call', target: '@ledger', method: 'settleCheckpoint', revert: 'native amount bound' },
+  { op: 'call', target: '@ledger', method: 'fixtureCashDebit', args: [String(MAX)] },
+  { op: 'call', target: '@ledger', method: 'fixtureCashDebit', args: ['1'] },
+  { op: 'call', target: '@ledger', method: 'freeCash', want: [String(LARGEST)] },
+  { op: 'call', target: '@ledger', method: 'settleCheckpoint' },
+  // The cancelled deposit that waited at the share bound is skipped now.
+  { op: 'call', target: '@ledger', method: 'activateDeposits', args: ['16'], want: ['1'] },
+  { op: 'call', target: '@ledger', method: 'processQueue', args: ['16'], want: ['1'] },
+  { op: 'call', target: '@ledger', method: 'claimable', args: [A], want: [String(LARGEST)] },
+  { op: 'call', target: '@ledger', method: 'claim', want: [String(LARGEST)] },
+  { op: 'balance', target: '@ledger', value: '0' },
+  { op: 'call', target: '@ledger', method: 'totalShares', want: ['0'] },
+  { op: 'call', target: '@ledger', method: 'fixtureMulDiv', args: [String(MAX), String(MAX), String(MAX), false], want: [String(MAX)] },
+  { op: 'call', target: '@ledger', method: 'fixtureMulDiv', args: [String(MAX), String(MAX - 1n), String(MAX), true], want: [String(MAX - 1n)] },
+  { op: 'call', target: '@ledger', method: 'fixtureMulDiv', args: [String(MAX), '2', '3', false], want: [String(mulDiv(MAX, 2n, 3n, false))] },
+  { op: 'call', target: '@ledger', method: 'fixtureMulDiv', args: [String(MAX - 1n), '2', '3', true], want: [String(mulDiv(MAX - 1n, 2n, 3n, true))] },
+  { op: 'call', target: '@ledger', method: 'fixtureMulDiv', args: [String(MAX - 1n), '2', '3', false], want: [String(mulDiv(MAX - 1n, 2n, 3n, false))] },
+  { op: 'call', target: '@ledger', method: 'fixtureMulDiv', args: [String(MAX), '2', '2', true], want: [String(MAX)] },
+  { op: 'call', target: '@ledger', method: 'fixtureMulDiv', args: [String(MAX), String(MAX), String(MAX - 1n), false], revert: 'mulDiv overflow' },
+  { op: 'call', target: '@ledger', method: 'fixtureMulDiv', args: [String(MAX), '2', '1', false], revert: 'mulDiv overflow' },
+].map((step, index) => ({ name: `word extremes ${index + 1} ${step.method || step.op}`, ...step }));
+fs.writeFileSync(
+  path.join(outputDirectory, 'ledger-word-extremes-plan.json'),
+  JSON.stringify(
+    {
+      origin: A,
+      accounts: { [A]: String(WORD * 4n), [B]: String(WORD * 2n), [F]: '0' },
+      time: 1,
+      steps: extremeSteps,
+    },
+    null,
+    2
+  ) + '\n'
+);
+scenarios.push({
+  name: 'word-extremes',
+  plan: 'ledger-word-extremes-plan.json',
+  steps: extremeSteps.length,
+});
 fs.writeFileSync(
   path.join(outputDirectory, 'ledger-plans.json'),
   JSON.stringify(

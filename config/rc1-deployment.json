@@ -1,0 +1,16 @@
+{
+  "network": "QRL v2.0 RC1 Testnet",
+  "rpc": "https://rc1-rpc.qrl.dev:8545",
+  "finality": {
+    "freshnessSlots": 768,
+    "recoverySlots": 8192
+  },
+  "pool": {
+    "minimumDepositPlanck": "1000000000000000000"
+  },
+  "validator": {
+    "operatorPreparationQuanta": "2000",
+    "pooledTopUpQuanta": "38000"
+  },
+  "blockedBy": "The RC1 ML-DSA-87 precompile verifies 64-byte digests while Qrysm signs 32-byte SSZ signing roots, so the finality verifier and the validator gate cannot authenticate any consensus signature on RC1 (native/proofs/signature_rc1_test.go). Deploy after upstream accepts 32-byte roots in the precompile or signs 64-byte consensus messages."
+}

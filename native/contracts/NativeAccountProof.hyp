@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0
 pragma hyperion >=0.0;
 
-/// @dev Bounded inclusion verifier for pinned go-qrl's secure account trie.
-///      Keys hash all 64 address bytes. Canonical account RLP has four fields.
-///      An absent account is rejected; absence must never stand in for zero cash.
+/// @dev Bounded inclusion verifier for go-qrl's secure account trie on the QRL
+///      v2.0 RC1 Testnet (go-qrl e5709759). Nodes and the state root are
+///      Keccak-512 hashes of 64 bytes. Keys are the Keccak-512 hash of all 64
+///      address bytes, 128 nibbles. A node shorter than 64 bytes is embedded in
+///      its parent. Canonical account RLP has four fields: nonce, balance and
+///      the 64-byte storage root and code hash. An absent account is rejected;
+///      absence must never stand in for zero cash. A balance wider than 32
+///      bytes is rejected: pool accounting is uint256, far above the supply.
 library NativeAccountProof {
+    /// @dev A full branch node: 16 children of 66 RLP bytes, an empty value
+    ///      and a three-byte list prefix. No canonical trie node is longer.
+    uint256 internal constant MAX_NODE_BYTES = 1060;
+    uint256 internal constant KEY_NIBBLES = 128;
+    uint256 internal constant HASH_BYTES = 64;
+
     struct Item {
         uint256 start;
         uint256 data;
@@ -13,14 +24,14 @@ library NativeAccountProof {
         bool list;
     }
 
-    function balance(bytes32 root, address account, bytes[] memory proof) internal pure returns (uint256) {
-        require(root != bytes32(0) && proof.length > 0 && proof.length <= 65, "proof bound");
-        bytes32 key = keccak256(abi.encodePacked(account));
-        bytes32 expected = root;
+    function balance(bytes64 root, address account, bytes[] memory proof) internal pure returns (uint256) {
+        require(root != bytes64(0) && proof.length > 0 && proof.length <= KEY_NIBBLES + 1, "proof bound");
+        bytes64 key = keccak512(abi.encodePacked(account));
+        bytes64 expected = root;
         bytes memory embedded;
         uint256 used;
         uint256 offset;
-        for (uint256 visit = 0; visit < 65; visit++) {
+        for (uint256 visit = 0; visit <= KEY_NIBBLES; visit++) {
             bytes memory raw;
             if (embedded.length != 0) {
                 raw = embedded;
@@ -28,13 +39,13 @@ library NativeAccountProof {
             } else {
                 require(used < proof.length, "missing trie node");
                 raw = proof[used++];
-                require(raw.length <= 1024 && (used == 1 || raw.length >= 32) &&
-                    keccak256(raw) == expected, "wrong trie node");
+                require(raw.length <= MAX_NODE_BYTES && (used == 1 || raw.length >= HASH_BYTES) &&
+                    keccak512(raw) == expected, "wrong trie node");
             }
             (Item[] memory items, uint256 count) = _list(raw);
             Item memory child;
             if (count == 17) {
-                if (offset == 64) {
+                if (offset == KEY_NIBBLES) {
                     require(used == proof.length && !items[16].list, "trailing proof");
                     return _account(_slice(raw, items[16].data, items[16].length));
                 }
@@ -46,7 +57,7 @@ library NativeAccountProof {
                 bool odd = flag % 2 == 1;
                 require(odd || uint8(raw[items[0].data]) % 16 == 0, "invalid compact padding");
                 uint256 pathLength = items[0].length * 2 - (odd ? 1 : 2);
-                require(pathLength <= 64 - offset, "path exceeds key");
+                require(pathLength <= KEY_NIBBLES - offset, "path exceeds key");
                 for (uint256 j = 0; j < pathLength; j++) {
                     uint256 position = j + (odd ? 1 : 2);
                     uint8 octet = uint8(raw[items[0].data + position / 2]);
@@ -55,18 +66,18 @@ library NativeAccountProof {
                 }
                 offset += pathLength;
                 if (flag >= 2) {
-                    require(offset == 64 && used == proof.length && !items[1].list, "incomplete leaf");
+                    require(offset == KEY_NIBBLES && used == proof.length && !items[1].list, "incomplete leaf");
                     return _account(_slice(raw, items[1].data, items[1].length));
                 }
                 require(pathLength != 0, "empty extension");
                 child = items[1];
             }
             if (child.list) {
-                require(child.end - child.start < 32, "oversized embedded node");
+                require(child.end - child.start < HASH_BYTES, "oversized embedded node");
                 embedded = _slice(raw, child.start, child.end - child.start);
             } else {
-                require(child.length == 32, "missing or invalid child");
-                expected = bytes32(_slice(raw, child.data, 32));
+                require(child.length == HASH_BYTES, "missing or invalid child");
+                expected = bytes64(_slice(raw, child.data, HASH_BYTES));
             }
         }
         revert("trie traversal bound");
@@ -74,8 +85,8 @@ library NativeAccountProof {
 
     function _account(bytes memory raw) private pure returns (uint256) {
         (Item[] memory items, uint256 count) = _list(raw);
-        require(count == 4 && !items[2].list && items[2].length == 32 &&
-            !items[3].list && items[3].length == 32, "invalid account");
+        require(count == 4 && !items[2].list && items[2].length == HASH_BYTES &&
+            !items[3].list && items[3].length == HASH_BYTES, "invalid account");
         _integer(raw, items[0], 8);
         return _integer(raw, items[1], 32);
     }
@@ -134,7 +145,7 @@ library NativeAccountProof {
         item = Item(start, start + 1 + width, length, 0, list);
     }
 
-    function _nibble(bytes32 key, uint256 offset) private pure returns (uint256) {
+    function _nibble(bytes64 key, uint256 offset) private pure returns (uint256) {
         uint8 octet = uint8(key[offset / 2]);
         return offset % 2 == 0 ? octet >> 4 : octet % 16;
     }

@@ -6,8 +6,8 @@ const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { adapter, captured } = require('./make-executor-plan');
 const repo = path.resolve(__dirname, '../..');
-const compiler = process.env.HYPERION_COMPILER || process.env.HYPC_BIN ||
-  path.join(repo, 'findings/native-network-20260915/sources/hyperion/build/hypc/hypc');
+const { compilerPath } = require('../../scripts/lib/compiler');
+const compiler = compilerPath();
 const toolchain = require('../../config/hyperion-toolchain.json');
 const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 assert.equal(digest(compiler), toolchain.compilerSha256, 'Use the reviewed pinned compiler');
@@ -17,11 +17,11 @@ fs.mkdirSync(output, { recursive: true });
 fs.mkdirSync(artifacts, { recursive: true });
 const coreNames = ['NativeFinalityVerifier', 'NativePortfolioVerifier', 'NativeValidatorGate', 'NativeQrlPool'];
 const coreHashes = Object.fromEntries(coreNames.map(name => [name, digest(path.join(repo, 'build/native', `${name}.bin`))]));
-const sources = ['NativeCheckpointExecutor', 'NativePortfolioVerifier', 'NativeSSZ', 'NativeAccountProof'];
+const sources = ['NativeCheckpointExecutor', 'NativePortfolioVerifier', 'NativeSSZ', 'NativeAccountProof', 'NativeAccountProofVerifier'];
 const settings = ['--abi', '--bin', '--bin-runtime', '--optimize', '--optimize-runs=1', '--via-ir'];
 const mainArgs = [...settings, '--base-path=native/contracts', '--allow-paths=.', `--output-dir=${artifacts}`, '--overwrite', 'native/contracts/NativeCheckpointExecutor.hyp'];
-execFileSync(compiler, mainArgs, { cwd: repo, stdio: 'inherit' });
-execFileSync(compiler, [...settings, '--base-path=native/proofs', `--output-dir=${artifacts}`, '--overwrite', 'native/proofs/CheckpointPoolFixture.hyp'], { cwd: repo, stdio: 'inherit' });
+execFileSync(compiler, mainArgs, { cwd: repo, stdio: ['ignore', 2, 2] });
+execFileSync(compiler, [...settings, '--base-path=native/proofs', `--output-dir=${artifacts}`, '--overwrite', 'native/proofs/CheckpointPoolFixture.hyp'], { cwd: repo, stdio: ['ignore', 2, 2] });
 for (const [name, hash] of Object.entries(coreHashes)) assert.equal(digest(path.join(repo, 'build/native', `${name}.bin`)), hash, 'Primary artifact changed');
 const fixture = path.resolve(process.argv[2] || path.join(repo, 'findings/native-proof-tests/gate-fixture.json'));
 const jobs = [['adapter', adapter, fixture]];
@@ -31,6 +31,8 @@ for (const [name, build, input] of jobs) {
   const planPath = path.join(output, `${name}-plan.json`);
   const reportPath = path.join(output, `${name}-report.json`);
   const plan = build(JSON.parse(fs.readFileSync(input)), planPath);
+  // Gate admission inside these plans needs the labelled consensus-root emulation.
+  plan.consensusRootSignatures = true;
   fs.writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\n`);
   const result = execFileSync(path.join(repo, 'build/native/execution'), ['-plan', planPath, '-report', reportPath], { cwd: repo, encoding: 'utf8' });
   fs.writeFileSync(path.join(output, `${name}-run.log`), result);
