@@ -71,6 +71,9 @@ async function context() {
     const signed = await web3.qrl.accounts.signTransaction({ ...tx, type: '0x2', chainId: 3151916n,
       nonce, gas, maxFeePerGas: price * 2n, maxPriorityFeePerGas: price }, sender.seed);
     assert((signed.rawTransaction.length - 2) / 2 <= 128 * 1024);
+    // The pinned local network (chain 3151916) uses 32-byte hashes and Keccak-256 selectors.
+    // @theqrl/web3 6 signs for QRL v2.0 RC1 (64-byte hashes, Keccak-512 selectors), so this
+    // harness stops here, before any broadcast, until it is re-pinned with the contracts.
     assert(/^0x[0-9a-f]{64}$/i.test(signed.transactionHash));
     const transactionHash = signed.transactionHash;
     fs.mkdirSync(path.join(runtime, 'submitted'), { recursive: true, mode: 0o700 });

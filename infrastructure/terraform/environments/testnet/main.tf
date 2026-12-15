@@ -27,7 +27,7 @@ module "quantapool" {
   # Fresh native deployment configuration is required.
   native_pool_address = var.native_pool_address
   qrl_chain_id        = var.qrl_chain_id
-  qrl_rpc_url         = "https://qrlwallet.com/api/qrl-rpc/testnet"
+  qrl_rpc_url         = "https://qrlwallet.com/api/qrl-rpc/rc1"
 
   # Alerting (optional)
   discord_webhook_url = var.discord_webhook_url

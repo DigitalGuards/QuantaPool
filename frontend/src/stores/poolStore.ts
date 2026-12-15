@@ -1261,10 +1261,11 @@ export class PoolStore {
       `${event.name}(${event.inputs.map((input) => input.type).join(",")})`,
     );
     const topics = nativeEventTopics(signature, beneficiary);
-    // The unmodified native node uses VM64 topics. @theqrl/web3 1.x's filter
-    // validator accepted only 32-byte topics, so this request went out raw.
-    // 2.0.0 validates 64-byte topics; the raw request stays because it sends
-    // exactly the filter checked below, and the native ABI decoder reads it.
+    // The native node uses VM64 topics: on QRL v2.0 RC1 topic 0 is the 64-byte
+    // Keccak-512 hash. @theqrl/web3 1.x's filter validator accepted only
+    // 32-byte topics, so this request went out raw; it stays raw because it
+    // sends exactly the filter checked below, and the native ABI decoder
+    // reads it.
     const response = await fetch(this.network.rpcUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },

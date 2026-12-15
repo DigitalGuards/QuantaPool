@@ -73,8 +73,8 @@ void test("receipt statuses accept only explicit success or revert", () => {
     assert.throws(() => readReceiptStatus(value), InvalidInputError);
 });
 
-void test("transaction hashes retain casing and require complete bytes", () => {
-  const hash = `0x${"aB".repeat(32)}`;
+void test("transaction hashes retain casing and require complete 64-byte values", () => {
+  const hash = `0x${"aB".repeat(64)}`;
   assert.equal(readTransactionHash(hash), hash);
   for (const value of [
     null,
@@ -86,6 +86,8 @@ void test("transaction hashes retain casing and require complete bytes", () => {
     "0x",
     "0x12",
     hash + "00",
+    // A 32-byte hash of the retired networks.
+    `0x${"aB".repeat(32)}`,
   ])
     assert.throws(() => readTransactionHash(value), InvalidInputError);
 });

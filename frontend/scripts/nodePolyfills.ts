@@ -1,5 +1,5 @@
 import legacyPolyfills from "rollup-plugin-node-polyfills";
-import type { Plugin } from "rollup";
+import type { Plugin } from "vite";
 import { isArray, isRecord, InvalidInputError } from "../src/utils/guards.ts";
 
 function isStringArray(value: unknown): value is string[] {
@@ -51,9 +51,23 @@ function isTransformResult(value: unknown): value is {
   );
 }
 
-/** Adapt the legacy hook signatures and validate their untyped results. */
-export function nodePolyfills(): Plugin {
+// `process.env.NODE_ENV` reads, not assignments.
+const NODE_ENV_READ = /\bprocess\.env\.NODE_ENV\b(?!\s*=[^=])/g;
+
+/**
+ * Adapt the legacy hook signatures and validate their untyped results.
+ *
+ * The polyfill injects a module-local `process` into dependency code. Vite 8
+ * applies `define` after plugin transforms, so it can no longer fold
+ * `process.env.NODE_ENV` once that binding exists, and React would ship its
+ * development build next to the production one. The mode is therefore
+ * substituted before the injection, as Vite 7's define plugin did.
+ */
+export function nodePolyfills(mode: string): Plugin {
   const plugin = legacyPolyfills();
+  const nodeEnv = JSON.stringify(
+    mode === "production" ? "production" : "development",
+  );
   return {
     name: plugin.name,
     resolveId(source, importer) {
@@ -72,12 +86,18 @@ export function nodePolyfills(): Plugin {
     },
     transform(code, id) {
       // The injection hook uses Rollup's context for parsing and sourcemaps.
-      const result: unknown = plugin.transform.call(this, code, id);
+      const result: unknown = plugin.transform.call(
+        this,
+        code.replace(NODE_ENV_READ, nodeEnv),
+        id,
+      );
       if (result === null || result === undefined || typeof result === "string")
         return result;
       if (!isTransformResult(result))
         throw new InvalidInputError("Invalid polyfill transform");
-      // Legacy sourcemaps contain null entries. Rollup accepts their JSON form.
+      // Legacy sourcemaps contain null entries. The bundler accepts their
+      // JSON form.
+      if (result.map === undefined) return { code: result.code };
       return {
         code: result.code,
         map:

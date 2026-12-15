@@ -21,12 +21,14 @@
   "author": "DigitalGuards",
   "license": "GPL-3.0",
   "dependencies": {
-    "@noble/hashes": "^2.3.0",
+    "@noble/hashes": "^2.5.0",
     "@theqrl/mldsa87": "^2.2.1",
     "@theqrl/qrl-cryptography": "^0.3.3",
     "@theqrl/wallet.js": "^6.4.0",
-    "@theqrl/web3": "^2.0.0",
-    "dotenv": "^17.4.2"
+    "@theqrl/web3": "^6.1.0",
+    "@theqrl/web3-qrl-abi": "^4.1.0",
+    "@theqrl/web3-utils": "^5.1.0",
+    "dotenv": "^18.0.10"
   },
   "overrides": {
     "tmp": "^0.2.7",

@@ -37,6 +37,10 @@ Compilation requires the reviewed compiler identified in `config/hyperion-toolch
 
 [Source pins and local network setup](native/network/README.md) describe the current cyyber revisions, loopback isolation, canonical deposit runtime and supported local timing configuration. The network harness does not patch qrysm, go-qrl or their consensus rules. [Implementation and validation](native/IMPLEMENTATION.md) records scope, invariants, privileges and current evidence.
 
+## Networks
+
+The frontend and the monitoring exporter target the QRL v2.0 RC1 Testnet (chain 32382) with `@theqrl/web3` 6, which uses 64-byte block and transaction hashes, Keccak-512 function selectors and 64-byte Keccak-512 event topics. No QuantaPool contracts are deployed there, so the app stays unconfigured until `VITE_NATIVE_POOL_ADDRESS` is set. The reviewed contracts and the local qualification network are still pinned to the September 2026 toolchain (32-byte hashes, Keccak-256 selectors). An RC1 deployment first needs the contracts ported to Hyperion 0.4.0, which changes `msg.value` and balances to `uint512`, plus a re-pinned qualification network and RC1 finality inputs.
+
 ## Layout
 
 | Path | Purpose |

@@ -2,17 +2,19 @@ import { isQrlAddress } from "./qrlAddress.ts";
 import { isArray } from "./guards.ts";
 
 /**
- * Native VM64 topics: an event signature topic holds the 32-byte keccak hash
- * in its high bytes and zeros in its low 32 bytes, the 64-byte form that
- * `abi.encodeEventSignature` returns since @theqrl/web3 2.0.0 (1.x returned
- * the bare 32-byte hash). Addresses use all 64 bytes.
+ * Native VM64 topics on QRL v2.0 (RC1, Hyperion 0.4.0): an event signature
+ * topic is the whole 64-byte Keccak-512 hash of the signature, the value
+ * `abi.encodeEventSignature` returns since @theqrl/web3 3.0.0. The earlier
+ * layout (a 32-byte Keccak-256 hash in the high half, zeros in the low half)
+ * and the bare 32-byte hash of 1.x are refused. Addresses use all 64 bytes.
  */
 export function nativeEventTopics(
   signatureTopic: string,
   beneficiary: string,
 ): [string, string] {
   if (
-    !/^0x[0-9a-fA-F]{64}0{64}$/.test(signatureTopic) ||
+    !/^0x[0-9a-fA-F]{128}$/.test(signatureTopic) ||
+    /^0x[0-9a-fA-F]{64}0{64}$/.test(signatureTopic) ||
     !isQrlAddress(beneficiary)
   )
     throw new Error("Invalid native event filter");
