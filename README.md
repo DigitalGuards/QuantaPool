@@ -39,7 +39,7 @@ Compilation requires the reviewed compiler identified in `config/hyperion-toolch
 
 ## Networks
 
-The frontend and the monitoring exporter target the QRL v2.0 RC1 Testnet (chain 32382) with `@theqrl/web3` 6, which uses 64-byte block and transaction hashes, Keccak-512 function selectors and 64-byte Keccak-512 event topics. No QuantaPool contracts are deployed there, so the app stays unconfigured until `VITE_NATIVE_POOL_ADDRESS` is set. The reviewed contracts and the local qualification network are still pinned to the September 2026 toolchain (32-byte hashes, Keccak-256 selectors). An RC1 deployment first needs the contracts ported to Hyperion 0.4.0, which changes `msg.value` and balances to `uint512`, plus a re-pinned qualification network and RC1 finality inputs.
+The frontend and the monitoring exporter target the QRL v2.0 RC1 Testnet (chain 32382) with `@theqrl/web3` 6, which uses 64-byte block and transaction hashes, Keccak-512 function selectors and 64-byte Keccak-512 event topics. No QuantaPool contracts are deployed there, so the app stays unconfigured until `VITE_NATIVE_POOL_ADDRESS` is set. The reviewed contracts and the local qualification network are still pinned to the September 2026 toolchain (32-byte hashes, Keccak-256 selectors). An RC1 deployment first needs three things. The contracts must be ported to Hyperion 0.4.0: under it `NativeQrlPool` does not compile because `msg.value` and balances become `uint512`, and `NativePortfolioVerifier` grows to 25,520 runtime bytes, over the 24,576-byte limit. The qualification network must be re-pinned to RC1. The finality verifier needs RC1 bootstrap inputs taken from the beacon chain (committee roots and branches, genesis validators root, fork version).
 
 ## Layout
 
