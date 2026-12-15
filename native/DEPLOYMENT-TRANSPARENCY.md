@@ -14,6 +14,7 @@ Complete this table for each public deployment before accepting public funds.
 | Pool | `<address>` |
 | Validator gate | `<address>` |
 | Portfolio verifier | `<address>` |
+| Account-proof verifier (created by the portfolio) | `<address>` |
 | Finality verifier | `<address>` |
 | Canonical deposit contract | `<address>` |
 | Validator operator | `<address>` |
@@ -80,4 +81,4 @@ For each deployment, reviewers should verify the following against deployed byte
 - the frontend is configured for the same pool address and network
 - the source, compiler and artifact fingerprints are reproducible from the published build inputs
 
-The repository security review and implementation report provide the current pre-launch evidence. A deployment-specific manifest should reference those documents and add the final on-chain addresses and bytecode hashes.
+The implementation report provides the current pre-launch evidence; its RC1 section covers the ported code, and the earlier security reviews cover the September 2026 sources only. `npm run deploy:rc1 -- --dry-run` prints the predicted addresses, sizes and creation gas for a deployer. A deployment-specific manifest should reference those documents and add the final on-chain addresses and bytecode hashes.

@@ -1,5 +1,7 @@
 # Additional review before integration
 
+> **Pre-port record.** This review covers the September 2026 sources and their local network. The RC1 port of 15 December 2026 changed word sizes, hashing and proof formats and removed that network; this record does not cover the ported code. See the RC1 section of [the implementation report](IMPLEMENTATION.md).
+
 Date: 2026-09-16. The starting candidate was `c41d4d56650d80d27ec40078ce055210052c2683`, targeting `dev` in PR #46. Two additional independent agent passes reviewed the accounting and authentication scopes. These are internal defensive reviews, not external audits or formal verification. Neither pass found a new confirmed contract defect. Contract source and the native pool ABI remain unchanged by this follow-up.
 
 ## Review results

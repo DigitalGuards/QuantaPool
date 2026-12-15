@@ -2,7 +2,7 @@
 
 QuantaPool is a native-QRL pooled staking implementation. Users deposit and claim QRL directly through immutable contracts. Their principal, loss exposure, pending deposits, withdrawal requests and reserved rewards are recorded on chain. No transferable staking receipt token exists.
 
-The native contracts, accounting model, proof tools and application checks are implemented. A complete local validator lifecycle returned all 44,000 QRL of contributed principal, paid native rewards and the earned 10% operator fee, and drained the pool to zero. That normal-flow run used frozen earlier artifacts; the final hardened source has separate native-VM and actual cash-recovery qualification. [Implementation evidence](native/IMPLEMENTATION.md) records the exact versions, checks and boundaries. Public launch remains subject to review of the trust anchor, committee assumptions, expiry policy, public exits, transaction-tip control and substantial proof cost described in the [architecture](docs/architecture.md).
+The native contracts, accounting model, proof tools and application checks are implemented and target the QRL v2.0 RC1 Testnet (Hyperion 0.4.0, Keccak-512, 64-byte hashes and roots, 512-bit words). Their bytecode runs in the pinned RC1 QRVM in every test. The contracts are not deployed yet: on RC1 the ML-DSA-87 precompile cannot verify Qrysm's 32-byte consensus signing roots, so the finality verifier and validator gate cannot authenticate consensus signatures until upstream closes that gap. [Implementation evidence](native/IMPLEMENTATION.md) records the exact versions, checks and boundaries. Public launch remains subject to review of the trust anchor, committee assumptions, expiry policy, public exits, transaction-tip control and substantial proof cost described in the [architecture](docs/architecture.md).
 
 The [final security review](native/FINAL-SECURITY-REVIEW.md) records the resolved findings, release-candidate checks and remaining launch gates.
 
@@ -31,15 +31,17 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
-Contracts are written in Hyperion only (`.hyp`, compiled with `hypc`). The Solidity sources and their Foundry tests are retired and unmaintained; documents under `docs/legacy/` and `docs/v1-deprecated/` record that earlier design.
+Contracts are written in Hyperion only (`.hyp`, compiled with `hypc`). Earlier Solidity and token designs are removed; git history keeps them.
 
-Compilation requires the reviewed compiler identified in `config/hyperion-toolchain.json`. Set `HYPERION_COMPILER` to its executable when it is outside the local qualified source tree. All active package commands target the native implementation. The executable tests use the pinned, unmodified go-qrl QRVM with 64-byte addresses and 64-byte ABI words. [Ledger tests](native/testing/README.md) identify their synthetic economic inputs; proof and real-network results are recorded separately.
+Compilation requires the Hyperion 0.4.0 release binary identified by SHA-256 in `config/hyperion-toolchain.json`. Put it on `PATH` as `hypc` or set `HYPERION_COMPILER` to its path. The executable tests build the pinned, unmodified go-qrl QRVM of RC1 (Go may download the pinned toolchain) and run the compiled bytecode with 64-byte addresses and 64-byte ABI words. [Ledger tests](native/testing/README.md) identify their synthetic economic inputs; [proof](native/proofs/README.md) and [finality](native/finality/README.md) suites record their own boundaries.
 
-[Source pins and local network setup](native/network/README.md) describe the current cyyber revisions, loopback isolation, canonical deposit runtime and supported local timing configuration. The network harness does not patch qrysm, go-qrl or their consensus rules. [Implementation and validation](native/IMPLEMENTATION.md) records scope, invariants, privileges and current evidence.
+[Source pins](docs/QRL-UPSTREAM-BASELINE.md) list the RC1 revisions and protocol facts. [Implementation and validation](native/IMPLEMENTATION.md) records scope, invariants, privileges and current evidence.
 
 ## Networks
 
-The frontend and the monitoring exporter target the QRL v2.0 RC1 Testnet (chain 32382) with `@theqrl/web3` 6, which uses 64-byte block and transaction hashes, Keccak-512 function selectors and 64-byte Keccak-512 event topics. No QuantaPool contracts are deployed there, so the app stays unconfigured until `VITE_NATIVE_POOL_ADDRESS` is set. The reviewed contracts and the local qualification network are still pinned to the September 2026 toolchain (32-byte hashes, Keccak-256 selectors). An RC1 deployment first needs three things. The contracts must be ported to Hyperion 0.4.0: under it `NativeQrlPool` does not compile because `msg.value` and balances become `uint512`, and `NativePortfolioVerifier` grows to 25,520 runtime bytes, over the 24,576-byte limit. The qualification network must be re-pinned to RC1. The finality verifier needs RC1 bootstrap inputs taken from the beacon chain (committee roots and branches, genesis validators root, fork version). RC1 blocks also carry 64-byte state and receipts roots, while `NativeAccountProof` checks 32-byte roots with Keccak-256 trie hashing, so the account and portfolio proofs need a format rework, beyond a recompile.
+The contracts, the frontend and the monitoring exporter target the QRL v2.0 RC1 Testnet (chain 32382). The frontend uses `@theqrl/web3` 6 (64-byte hashes, Keccak-512 selectors and topics) and stays unconfigured until `VITE_NATIVE_POOL_ADDRESS` is set.
+
+`npm run deploy:rc1 -- --dry-run --deployer Q...` reads RC1 through its public RPC, checks the chain, genesis hash and canonical deposit runtime, executes the whole graph's creation in the pinned QRVM to measure gas, and predicts every address. It never reads a seed or signs. `--send` deploys from `TESTNET_SEED` with a trusted beacon bootstrap file, and refuses while the signature gap above is open.
 
 ## Layout
 
@@ -47,12 +49,12 @@ The frontend and the monitoring exporter target the QRL v2.0 RC1 Testnet (chain 
 |---|---|
 | `native/contracts/` | Immutable finality verifier, portfolio proof verifier, validator gate and native pool |
 | `native/testing/`, `native/accounting-model*` | Executable QRVM accounting checks and independent arithmetic model |
-| `native/proofs/` | Native state, flow and signature fixtures, capture tools and proof tests |
-| `native/network/`, `native/lifecycle/` | Pinned local network and actual deployment/lifecycle harness |
+| `native/proofs/` | Native state, flow and signature fixtures, RC1 account proofs and proof tests |
+| `native/finality/` | Sync-committee certificate suite |
+| `scripts/deploy-rc1.js`, `config/rc1-deployment.json` | RC1 deployment (dry run and send) |
 | `frontend/` | Native QRL deposits, positions, withdrawal requests and claims |
 | `monitoring/` | Read-only native accounting and finality metrics |
-| `prototype/`, `docs/legacy/` | Earlier evidence and historical design records |
 
-The old public-testnet contracts are abandoned. Their balances, validators, addresses and storage impose no migration requirement. Token contracts, token tests, old deployment commands and token ABIs are removed from the active implementation. Historical records remain identified as such. No old on-chain state is imported or modified. See [testnet retirement](docs/TESTNET-RETIREMENT.md).
+Contracts and records of the removed networks (the old public testnet, chain 1337, and the local qualification networks) are gone from the tree with the RC1 port; git history keeps them. Their balances, validators, addresses and storage impose no migration requirement, and no old on-chain state is imported or modified.
 
 License: GPL-3.0.

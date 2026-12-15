@@ -29,5 +29,5 @@ runNode(['scripts/compile-hyperion.js'], 'Compiling immutable native QRL contrac
 runNode(['--test', 'native/accounting-model.test.js'], 'Checking native accounting histories');
 runNode(['native/testing/run.js'], 'Executing ledger bytecode in pinned QRL VM');
 runNode(['native/proofs/run.js'], 'Executing native portfolio and funding proofs');
-runNode(['native/finality/run.js'], 'Verifying captured current QRL certificates and committee transitions');
+runNode(['native/finality/run.js'], 'Verifying Qrysm-signed sync-committee certificates and committee transitions');
 runNode(['--test', ...toolingTests], `Running ${toolingTests.length} Node tooling suites`);

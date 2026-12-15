@@ -1,5 +1,7 @@
 # Native QRL publication security review
 
+> **Pre-port record.** This review covers the September 2026 sources and their local network. The RC1 port of 15 December 2026 changed word sizes, hashing and proof formats and removed that network; this record does not cover the ported code. See the RC1 section of [the implementation report](IMPLEMENTATION.md).
+
 Date: 2026-09-15. Scope: the native contract graph, accounting and proof tools, frontend transaction lifecycle, monitoring, dependencies and outgoing repository changes. This is a defensive source and regression review of the implementation candidate. It is not an independent external audit or public-launch approval.
 
 The subsequent [2026-09-16 integration review](MERGE-REVIEW.md) records two additional independent agent passes, a pending-refund discovery fix and added randomized native-VM accounting checks. Contract source remains unchanged by that follow-up.
@@ -52,7 +54,7 @@ There is no owner, upgrader, proxy admin, pauser, arbitrary fund rescue, balance
 
 ## Reproduction
 
-Use the exact client revisions in [the source lock](network/source-lock.json) and compiler identity in [the toolchain configuration](../config/hyperion-toolchain.json). Set `HYPERION_COMPILER` to the qualified executable if needed.
+Use the client revisions in [the source pins](../config/qrl-upstream-sources.json) and compiler identity in [the toolchain configuration](../config/hyperion-toolchain.json). Set `HYPERION_COMPILER` to the qualified executable if needed.
 
 ```sh
 npm ci

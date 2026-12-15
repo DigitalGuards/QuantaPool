@@ -1,6 +1,25 @@
 # Native QRL redesign and validation
 
-Qualification date: 2026-09-15. This is a fresh local implementation candidate. The old testnet deployments are abandoned and untouched. Upstream clients, consensus rules and remote deployments remain unchanged. Public launch is a separate review decision.
+Qualification date: 2026-09-15; RC1 port 2026-12-15. This is a fresh implementation candidate. Upstream clients, consensus rules and remote deployments remain unchanged. Public launch is a separate review decision.
+
+## RC1 port (15 December 2026)
+
+The contracts now target the QRL v2.0 RC1 Testnet: Hyperion 0.4.0, go-qrl `e5709759`, Qrysm `4224177a`, chain 32382. Every suite runs the compiled bytecode in the pinned RC1 QRVM.
+
+| Change | Where | Test |
+|---|---|---|
+| `msg.value` and balances are `uint512`. Native amounts narrow through one checked helper, so a value above 2^256 - 1 reverts with `native amount bound` and every share, fee and reserve formula keeps its 256-bit domain | `NativeLedger.hyp` `_amount`, `_cash` | `word-extremes` ledger plan |
+| Execution state roots, account storage roots and code hashes, RANDAO commitments and reveals are 64 bytes and enter SSZ as two chunks | `NativeSSZ.hyp`, `NativePortfolioVerifier.hyp`, `NativeValidatorGate.hyp` | Qrysm-exported fixtures in every proof plan |
+| Account proofs follow the Keccak-512 trie (128-nibble keys, 64-byte references, 1,060-byte nodes, at most 129 nodes) | `NativeAccountProof.hyp` | `rc1-account` plan with two real RC1 account proofs and nine mutations |
+| The account-proof code moved into a stateless `NativeAccountProofVerifier` created by the portfolio constructor, which keeps the portfolio at 19,246 runtime bytes | `NativeAccountProofVerifier.hyp` | Every portfolio plan |
+| Proposal ids, public-key hashes and recipient comparisons use Keccak-512 | `NativeFinalityVerifier.hyp`, `NativeValidatorGate.hyp`, `NativeSSZ.hyp` | Finality and gate plans |
+| The gate pins the RC1 canonical deposit runtime (SHA-256 `281ca3dc...d885`) | `NativeValidatorGate.hyp` | Gate plan; the deploy dry run checks the live runtime |
+
+On `origin/dev`, Hyperion 0.4.0 rejects `NativeQrlPool` (implicit `uint512` to `uint256` conversions of `msg.value` and balances), and `NativePortfolioVerifier` and `NativeValidatorGate` exceed the 24,576-byte runtime limit at 25,520 bytes. The dev account proof takes a 32-byte root with Keccak-256 hashing and cannot accept an RC1 state root.
+
+**Signature gap.** Qrysm signs 32-byte SSZ signing roots and the RC1 ML-DSA-87 precompile verifies 64-byte digests, so no RC1 contract can verify a sync-committee, deposit or exit signature (`native/proofs/signature_rc1_test.go`, with a positive control). The finality and gate code pass the 32-byte root in the low half of the digest and fail closed today. Plans that need genuine signatures set `consensusRootSignatures`, which substitutes a labelled emulation in the test VM; the `rc1-signature-gap` and `finality-rc1-gap` plans run the unmodified precompile and show the rejection. Deployment waits for upstream to verify 32-byte roots or sign 64-byte messages.
+
+The sections below this one describe the September 2026 candidate and its local network. That network, its lifecycle harness and its captured certificates were removed with the port; their results predate the RC1 changes and do not cover the ported code.
 
 ## Implemented architecture
 
@@ -18,14 +37,14 @@ The fee is fixed at 10% of eligible realized net consensus gain when cash is res
 
 | Area | Changed files or responsibility |
 |---|---|
-| Native core | Eight `native/contracts/*.hyp` files: four core contracts, ledger base, SSZ/account-proof libraries and checkpoint executor |
+| Native core | Nine `native/contracts/*.hyp` files: four core contracts, ledger base, SSZ/account-proof libraries, account-proof verifier and checkpoint executor |
 | Accounting tests | `native/accounting-model*`, `native/testing/` and pinned native execution runner |
 | Proofs and recovery | `native/proofs/`, `native/finality/`, and isolated recovery qualification |
-| Actual local execution | `native/network/`, `native/lifecycle/`, pinned source/runtime/compiler manifests |
+| RC1 deployment | `scripts/deploy-rc1.js`, `config/rc1-deployment.json` |
 | Build and checks | `package.json`, lockfile, `scripts/compile-hyperion.js`, `scripts/test.js`, native tooling checks and CI |
 | Frontend | Native pool ABI, state/actions, event decoding, all staking/claim/statistics pages, metadata and fixtures |
 | Monitoring | Read-only exporter, dashboard, alerts, explicit native address/chain provisioning inputs |
-| Documentation | README, architecture, source baseline, testnet retirement and historical-phase labels |
+| Documentation | README, architecture, source baseline and historical-phase labels |
 | Ecosystem landing cell | QuantaPool page and ecosystem card copy; local edits only |
 
 Removed contracts include Hyperion `stQRL-v2.hyp`, `DepositPool-v2.hyp`, `ValidatorManager.hyp`, their Solidity mirrors, and deprecated v1 `stQRL`, `DepositPool`, `OperatorRegistry`, `RewardsOracle` and test token. Token-specific tests, address configuration and executable old deployment/integration commands were removed together. See [the retired-path record](RETIRED-FILES.json). No legacy funds or storage are recovered or imported.
@@ -56,7 +75,7 @@ The compiler places pool position, pending-deposit, request and historical-flow 
 9. Recovery freezes existing units, preserves already segregated reserves and pays cumulative available cash minus prior claims. Late cash remains claimable and earns no new fee.
 10. Rounding uses bounded integer arithmetic and conservative directions. Ownerless cash and any sub-unit distribution residue remain explicit; the operator has no sweep.
 
-## Executed checks and evidence boundaries
+## Executed checks and evidence boundaries (September 2026)
 
 The complete default `npm test` passed after the final security review fixes: compilation, 38 arithmetic-model tests, 2,070 ledger QRVM steps, 828 component/recovery/capacity/executor QRVM steps, 155 finality QRVM steps and 32 tooling tests. That is 3,053 native-VM steps, including 151 expected reverts. The model includes 20,000 seeded actions and 200 zero-consensus rounding cycles. The frontend ABI was regenerated; its 41 tests, lint, typecheck, formatting and build passed. The earlier 18 gas-preparation browser cases and the final transaction-generation tests use synthetic wallet/RPC fixtures. [The final security review](FINAL-SECURITY-REVIEW.md) records fixes, current source fingerprints and publication checks.
 
@@ -72,7 +91,7 @@ The complete default `npm test` passed after the final security review fixes: co
 
 The current native portfolio runtime is 24,509 bytes, only 67 bytes below the pinned 24,576-byte limit. Compiler and source fingerprint checks prevent accidental unqualified rebuilds. The frontend build reports a large native Web3 bundle; performance optimization remains separate from accounting correctness.
 
-## Real-network milestones
+## Local-network milestones (September 2026, removed network)
 
 The fresh isolated network runs current pinned 64-byte clients, 64 genesis validators, three-second slots and eight-slot epochs. It preserves the native 512-block execution follow distance, 64-epoch execution voting period, 16-active-epoch exit eligibility and 16-epoch withdrawal delay. Source-built images and actual loopback host mappings are verified. The genesis wrapper supplies the exact current upstream canonical deposit runtime because the pinned generator embedded an older minimum; no node or protocol source is patched.
 
@@ -162,6 +181,7 @@ npm --prefix frontend run build
 terraform -chdir=infrastructure/terraform fmt -check -recursive
 terraform -chdir=infrastructure/terraform init -backend=false -input=false
 terraform -chdir=infrastructure/terraform validate
+npm run deploy:rc1 -- --dry-run --deployer Q...
 ```
 
-Use [the exact source lock](network/source-lock.json), [compiler identity](../config/hyperion-toolchain.json), [network commands](network/README.md) and [guarded lifecycle commands](lifecycle/README.md). Actual source trees, deployment addresses, keys, signed-message journals, transaction receipts and browser captures are retained in ignored local evidence. The repository contains no validator secret or private deployment configuration.
+Use [the source pins](../config/qrl-upstream-sources.json) and [compiler identity](../config/hyperion-toolchain.json). The repository contains no validator secret or private deployment configuration.

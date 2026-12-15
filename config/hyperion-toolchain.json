@@ -3,6 +3,6 @@
   "compilerVersion": "0.4.0+commit.52ac0409.Linux.g++",
   "compilerSha256": "a6692ebc4e7c522ba56e62c072b7f87a06eeaa52227116ae43c87e978a092dfa",
   "compilerRelease": "https://github.com/theQRL/hyperion/releases/download/v0.4.0/hypc-static-linux",
-  "runtime": "Unmodified go-qrl QRVM of the QRL v2.0 RC1 Testnet, pinned in config/qrl-source-lock.json",
+  "runtime": "Unmodified go-qrl QRVM of the QRL v2.0 RC1 Testnet, pinned in config/qrl-upstream-sources.json",
   "maximumRuntimeBytes": 24576
 }

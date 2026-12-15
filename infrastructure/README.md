@@ -1,6 +1,6 @@
 # Infrastructure templates
 
-The current executable local qualification uses [the pinned Kurtosis network](../native/network/README.md) and [the native lifecycle harness](../native/lifecycle/README.md). No remote infrastructure is deployed by the native redesign.
+The executable qualification runs the contracts in the pinned go-qrl QRVM of the QRL v2.0 RC1 Testnet (`npm test`). No remote infrastructure is deployed by the native redesign.
 
 The Terraform and Ansible files remain optional provisioning templates. Their monitoring inputs now require an explicit native pool address and chain ID. Their historical node installation, backup and failover paths have not been qualified for a native public launch. Review source pins, signing-key protection, duplicate-validator prevention and network exposure before a separate deployment.
 
