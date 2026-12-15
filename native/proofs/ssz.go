@@ -92,7 +92,8 @@ func list[T rooted](values []T, depth uint) []byte {
 	return Pair(r, Uint(uint64(len(values))))
 }
 func HeaderFields(h *engine.ExecutionPayloadHeaderZond) [][]byte {
-	return [][]byte{h.ParentHash, Vector(h.FeeRecipient), h.StateRoot, h.ReceiptsRoot, Vector(h.LogsBloom), h.PrevRandao, Uint(h.BlockNumber), Uint(h.GasLimit), Uint(h.GasUsed), Uint(h.Timestamp), Pair(Vector(h.ExtraData), Uint(uint64(len(h.ExtraData)))), h.BaseFeePerGas, h.BlockHash, h.TransactionsRoot, h.WithdrawalsRoot}
+	// RC1 execution hashes and prev_randao are 64-byte vectors: two chunks each.
+	return [][]byte{Vector(h.ParentHash), Vector(h.FeeRecipient), Vector(h.StateRoot), Vector(h.ReceiptsRoot), Vector(h.LogsBloom), Vector(h.PrevRandao), Uint(h.BlockNumber), Uint(h.GasLimit), Uint(h.GasUsed), Uint(h.Timestamp), Pair(Vector(h.ExtraData), Uint(uint64(len(h.ExtraData)))), h.BaseFeePerGas, Vector(h.BlockHash), h.TransactionsRoot, h.WithdrawalsRoot}
 }
 
 type Header struct {
@@ -135,7 +136,7 @@ func Flow(block *pb.BeaconBlockZond) BlockWitness {
 	payloadFields := HeaderFields(payloadHeader)
 	payloadRoot, withdrawalBranch := Tree(payloadFields, 4, 14)
 	Require(bytes.Equal(payloadRoot, Root(body.ExecutionPayload)), "payload field roots differ from native root")
-	fields := [][]byte{body.RandaoReveal, Root(body.ExecutionData), body.Graffiti, list(body.ProposerSlashings, 4), list(body.AttesterSlashings, 1), list(body.Attestations, 2), list(body.Deposits, 4), list(body.VoluntaryExits, 4), Root(body.SyncAggregate), payloadRoot}
+	fields := [][]byte{Vector(body.RandaoReveal), Root(body.ExecutionData), body.Graffiti, list(body.ProposerSlashings, 4), list(body.AttesterSlashings, 1), list(body.Attestations, 2), list(body.Deposits, 4), list(body.VoluntaryExits, 4), Root(body.SyncAggregate), payloadRoot}
 	bodyRoot, payloadBranch := Tree(fields, 4, 9)
 	Require(bytes.Equal(bodyRoot, Root(body)), "body field roots differ from native root")
 	_, depositBranch := Tree(fields, 4, 6)
@@ -147,7 +148,7 @@ func Flow(block *pb.BeaconBlockZond) BlockWitness {
 	}
 	for _, d := range body.Deposits {
 		proofRoot, _ := Tree(d.Proof, 6, 0)
-		dataRoot, _ := Tree([][]byte{Vector(d.Data.PublicKey), Vector(d.Data.WithdrawalRecipient), Uint(d.Data.Amount), d.Data.RandaoCommitment, Vector(d.Data.Signature)}, 3, 0)
+		dataRoot, _ := Tree([][]byte{Vector(d.Data.PublicKey), Vector(d.Data.WithdrawalRecipient), Uint(d.Data.Amount), Vector(d.Data.RandaoCommitment), Vector(d.Data.Signature)}, 3, 0)
 		Require(bytes.Equal(dataRoot, Root(d.Data)) && bytes.Equal(Pair(proofRoot, dataRoot), Root(d)), "deposit summary differs from native root")
 		out.Deposits = append(out.Deposits, Deposit{Hex(Vector(d.Data.PublicKey)), Hex(Vector(d.Data.WithdrawalRecipient)), fmt.Sprint(d.Data.Amount), Hex(d.Data.RandaoCommitment), Hex(Vector(d.Data.Signature)), Hex(proofRoot)})
 	}

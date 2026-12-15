@@ -10,7 +10,7 @@ const toolchainConfigPath = path.join(repoRoot, 'config', 'hyperion-toolchain.js
 const toolchain = JSON.parse(fs.readFileSync(toolchainConfigPath, 'utf8'));
 // The pinned release binary is checked by version and SHA-256 below; set
 // HYPERION_COMPILER when it is not the hypc on PATH.
-const compilerBinary = process.env.HYPERION_COMPILER || process.env.HYPC_BIN || 'hypc';
+const { compilerPath } = require('./lib/compiler');
 const optimizerRuns = '1';
 // go-qrl e5709759 params.MaxCodeSize and MaxInitCodeSize (2 x MaxCodeSize).
 const maxRuntimeCodeBytes = toolchain.maximumRuntimeBytes;
@@ -21,6 +21,7 @@ function sha256File(filePath) {
 }
 
 function ensureCompilerAvailable() {
+    const compilerBinary = compilerPath();
     const result = spawnSync(compilerBinary, ['--version'], { encoding: 'utf8' });
 
     if (result.error && result.error.code === 'ENOENT') {
@@ -41,10 +42,7 @@ function ensureCompilerAvailable() {
         );
     }
 
-    const resolved = compilerBinary.includes(path.sep)
-        ? compilerBinary
-        : spawnSync('sh', ['-c', 'command -v "$1"', 'sh', compilerBinary], { encoding: 'utf8' }).stdout.trim();
-    const compilerSha256 = sha256File(resolved);
+    const compilerSha256 = sha256File(compilerBinary);
     if (compilerSha256 !== toolchain.compilerSha256) {
         throw new Error(
             `Unreviewed Hyperion compiler binary. Expected SHA-256 ${toolchain.compilerSha256}, ` +
@@ -52,7 +50,7 @@ function ensureCompilerAvailable() {
         );
     }
 
-    return { versionOutput, compilerSha256 };
+    return { compilerBinary, versionOutput, compilerSha256 };
 }
 
 function discoverPrimaryContractName(source) {
@@ -111,9 +109,9 @@ function compileSources(selectedSources = []) {
         const source = fs.readFileSync(sourcePath, 'utf8');
         const contractName = discoverPrimaryContractName(source);
 
-        console.log(`Compiling ${sourceFile} with ${compilerBinary}...`);
+        console.log(`Compiling ${sourceFile} with ${compilerIdentity.compilerBinary}...`);
         execFileSync(
-            compilerBinary,
+            compilerIdentity.compilerBinary,
             [
                 '--abi',
                 '--bin',

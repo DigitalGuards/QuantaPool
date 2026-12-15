@@ -14,7 +14,8 @@ const sourceLock = {
   'go-qrl': upstream.repositories['go-qrl'].commit,
   goBuildToolchain: upstream.network.goBuildToolchain,
 };
-const compiler = process.env.HYPERION_COMPILER || process.env.HYPC_BIN || 'hypc';
+const { compilerPath } = require('../../scripts/lib/compiler');
+const compiler = compilerPath();
 fs.mkdirSync(output, { recursive: true });
 
 function run(command, args, options = {}) {
@@ -36,10 +37,7 @@ if (!(version.stdout + version.stderr).includes(toolchain.compilerVersion))
   throw new Error(
     'Native tests require the reviewed Hyperion version from config/hyperion-toolchain.json'
   );
-const compilerPath = compiler.includes(path.sep)
-  ? compiler
-  : run('sh', ['-c', 'command -v "$1"', 'sh', compiler]).stdout.trim();
-const compilerHash = createHash('sha256').update(fs.readFileSync(compilerPath)).digest('hex');
+const compilerHash = createHash('sha256').update(fs.readFileSync(compiler)).digest('hex');
 if (compilerHash !== toolchain.compilerSha256)
   throw new Error(
     'Native tests require the reviewed Hyperion binary hash from config/hyperion-toolchain.json'

@@ -17,7 +17,7 @@ func TestCompactFlowCacheRevalidatesNativeProofs(t *testing.T) {
 	for i := range proof {
 		proof[i] = make([]byte, 32)
 	}
-	b.Body.Deposits = []*pb.Deposit{{Proof: proof, Data: &pb.Deposit_Data{PublicKey: make([]byte, 2592), WithdrawalRecipient: make([]byte, 64), RandaoCommitment: make([]byte, 32), Signature: make([]byte, 4627), Amount: 2000000000000}}}
+	b.Body.Deposits = []*pb.Deposit{{Proof: proof, Data: &pb.Deposit_Data{PublicKey: make([]byte, 2592), WithdrawalRecipient: make([]byte, 64), RandaoCommitment: make([]byte, 64), Signature: make([]byte, 4627), Amount: 2000000000000}}}
 	value := Flow(b)
 	if CheckedFlowRoot(value) != Hex(Root(b)) {
 		t.Fatal("compact cache changed native block root")

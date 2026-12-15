@@ -56,7 +56,7 @@ func CheckedFlowRoot(value BlockWitness) string {
 	deposits := make([][]byte, len(value.Deposits))
 	for i, d := range value.Deposits {
 		data, _ := Tree([][]byte{flowHex(d.PublicKeyRoot, 32), flowHex(d.WithdrawalRecipientRoot, 32),
-			Uint(flowUint(d.AmountShor)), flowHex(d.RandaoCommitment, 32), flowHex(d.SignatureRoot, 32)}, 3, 0)
+			Uint(flowUint(d.AmountShor)), Vector(flowHex(d.RandaoCommitment, 64)), flowHex(d.SignatureRoot, 32)}, 3, 0)
 		deposits[i] = Pair(flowHex(d.DepositProofRoot, 32), data)
 	}
 	depositRoot, _ := Tree(deposits, 4, 0)

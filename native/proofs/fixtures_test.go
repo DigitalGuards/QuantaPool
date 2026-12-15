@@ -25,10 +25,10 @@ func TestPortfolioFixtures(t *testing.T) {
 	pool := bytes.Repeat([]byte{0x11}, 64)
 	account, err := rlp.EncodeToBytes(&types.StateAccount{Nonce: 1, Balance: big.NewInt(123000000000000), Root: types.EmptyRootHash, CodeHash: types.EmptyCodeHash.Bytes()})
 	Must(err)
-	key := crypto.Keccak256(pool)
+	key := crypto.Keccak512(pool)
 	node, err := rlp.EncodeToBytes([][]byte{append([]byte{0x20}, key...), account})
 	Must(err)
-	cashRoot := crypto.Keccak256(node)
+	cashRoot := crypto.Keccak512(node)
 	future := primitives.Epoch(^uint64(0))
 	s, err := util.NewBeaconStateZond()
 	Must(err)
@@ -37,7 +37,7 @@ func TestPortfolioFixtures(t *testing.T) {
 		if i == 2 {
 			recipient[0] ^= 1
 		}
-		Must(s.AppendValidator(&pb.Validator{PublicKey: bytes.Repeat([]byte{byte(0x70 + i)}, 2592), WithdrawalRecipient: recipient, EffectiveBalance: 2000000000000, ActivationEligibilityEpoch: future, ActivationEpoch: future, ExitEpoch: future, WithdrawableEpoch: future, RandaoCommitment: bytes.Repeat([]byte{0x30}, 32)}))
+		Must(s.AppendValidator(&pb.Validator{PublicKey: bytes.Repeat([]byte{byte(0x70 + i)}, 2592), WithdrawalRecipient: recipient, EffectiveBalance: 2000000000000, ActivationEligibilityEpoch: future, ActivationEpoch: future, ExitEpoch: future, WithdrawableEpoch: future, RandaoCommitment: bytes.Repeat([]byte{0x30}, 64)}))
 		Must(s.AppendBalance(2000000000000))
 	}
 	set := func(slot, index uint64) StateWitness {

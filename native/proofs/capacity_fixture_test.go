@@ -32,17 +32,17 @@ func TestLifetimeCapacityFixture(t *testing.T) {
 		indices[i] = uint64(i)
 		Must(s.AppendValidator(&pb.Validator{PublicKey: bytes.Repeat([]byte{byte(i + 1)}, 2592),
 			WithdrawalRecipient: pool.Bytes(), EffectiveBalance: 2000000000000, ActivationEligibilityEpoch: future,
-			ActivationEpoch: future, ExitEpoch: future, WithdrawableEpoch: future, RandaoCommitment: bytes.Repeat([]byte{0x30}, 32)}))
+			ActivationEpoch: future, ExitEpoch: future, WithdrawableEpoch: future, RandaoCommitment: bytes.Repeat([]byte{0x30}, 64)}))
 		Must(s.AppendBalance(2000000000000))
 	}
 	a, err := rlp.EncodeToBytes(&types.StateAccount{Nonce: 1, Balance: big.NewInt(0), Root: types.EmptyRootHash, CodeHash: types.EmptyCodeHash.Bytes()})
 	Must(err)
-	node, err := rlp.EncodeToBytes([][]byte{append([]byte{0x20}, crypto.Keccak256(pool.Bytes())...), a})
+	node, err := rlp.EncodeToBytes([][]byte{append([]byte{0x20}, crypto.Keccak512(pool.Bytes())...), a})
 	Must(err)
 	set := func(slot uint64) StateWitness {
 		Must(s.SetSlot(primitives.Slot(slot)))
 		h := s.ToProto().(*pb.BeaconStateZond).LatestExecutionPayloadHeader
-		h.StateRoot = crypto.Keccak256(node)
+		h.StateRoot = crypto.Keccak512(node)
 		h.BlockNumber = slot
 		wrapped, err := consensus.WrappedExecutionPayloadHeaderZond(h, 0)
 		Must(err)
