@@ -42,10 +42,26 @@ function verifyProtocol(sources) {
     const consensus = path.join(sources, 'qrysm');
     requireSource(execution, 'common/types.go', /AddressLength\s*=\s*64\b/, 'QIP-55 address width');
     requireSource(execution, 'common/types.go', /HashLength\s*=\s*32\b/, 'Consensus hash width');
+    requireSource(execution, 'common/hash512.go', /Hash512Length\s*=\s*64\b/, 'Execution root width');
+    requireSource(execution, 'core/types/block.go', /Root\s+common\.Hash512\s/, 'Execution state root is Keccak-512');
+    requireSource(execution, 'trie/hasher.go', /sha3\.NewLegacyKeccak512\(\)/, 'Account trie hashes with Keccak-512');
     requireSource(execution, 'core/vm/common.go', /WordBytes\s*=\s*uint512\.WordBytes/, 'QRVM word width');
+    requireSource(execution, 'params/protocol_params.go', /MaxCodeSize\s*=\s*24576\b/, 'Runtime code size limit');
     requireSource(
-        execution, 'core/vm/contracts.go', /depositRandaoCommitmentLength\s*=\s*common\.HashLength/,
-        'Deposit-root precompile must include the RANDAO commitment'
+        execution, 'core/vm/contracts.go', /depositRandaoCommitmentLength\s*=\s*sha512\.Size/,
+        'Deposit-root precompile must include the 64-byte RANDAO commitment'
+    );
+    // The ML-DSA-87 precompile verifies a 64-byte message, while Qrysm signs
+    // 32-byte SSZ roots. QuantaPool's consensus-signature checks fail closed
+    // until this changes; a change here must reopen that review.
+    requireSource(
+        execution, 'core/vm/contracts.go', /mldsa87VerifyDigestLength\s*=\s*WordBytes/,
+        'ML-DSA-87 precompile message width'
+    );
+    requireSource(
+        consensus, 'beacon-chain/core/signing/signing_root.go',
+        /func ComputeSigningRoot\(object fssz\.HashRoot, domain \[\]byte\) \(\[32\]byte, error\)/,
+        'Consensus signing root width'
     );
     requireSource(
         consensus, 'config/params/mainnet_config.go', /MaxEffectiveBalance:\s*40000\s*\*\s*1e9/,
@@ -60,12 +76,12 @@ function verifyProtocol(sources) {
         'Beacon contract must enforce the minimum'
     );
     requireSource(
-        consensus, 'contracts/deposit/deposit_contract.hyp', /randao_commitment\.length\s*==\s*32/,
+        consensus, 'contracts/deposit/deposit_contract.hyp', /randao_commitment\.length\s*==\s*64/,
         'Beacon ABI must validate RANDAO commitment width'
     );
     requireSource(
         consensus, 'go.mod',
-        /replace github\.com\/theQRL\/go-qrl => github\.com\/cyyber\/go-qrl v0\.3\.2-0\.20260830102207-9b404c38a63b/,
+        /github\.com\/theQRL\/go-qrl v0\.3\.4-0\.20261210111249-e57097591fde/,
         'Qrysm must use the matching execution revision'
     );
 }

@@ -13,6 +13,9 @@ contract LedgerFixture is NativeLedger {
     }
     function fixtureCashCredit() external payable {}
     function fixtureCashDebit(uint256 amount) external { (bool ok, ) = address(0).call{value: amount}(""); require(ok); }
+    function fixtureMulDiv(uint256 x, uint256 y, uint256 d, bool up) external pure returns (uint256) {
+        return _mulDiv(x, y, d, up);
+    }
     function setStatus(uint8 value) external { fixtureStatus = value; }
     function setFresh(bool value) external { fixtureFresh = value; }
     function setTerminal(bool value) external { fixtureTerminal = value; }

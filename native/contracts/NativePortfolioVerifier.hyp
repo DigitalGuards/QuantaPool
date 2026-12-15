@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0
 pragma hyperion >=0.0;
 
-import "./NativeAccountProof.hyp";
+import "./NativeAccountProofVerifier.hyp";
 import "./NativeSSZ.hyp";
 
 interface INativeEconomicFinality {
@@ -27,7 +27,7 @@ contract NativePortfolioVerifier {
     uint256 private constant MAX_BATCH = 4;
 
     struct CashCheckpoint {
-        bytes32 executionStateRoot;
+        bytes64 executionStateRoot;
         uint64 executionBlock;
         uint64 executionDepositIndex;
         bytes32[] executionStateRootBranch;
@@ -93,6 +93,7 @@ contract NativePortfolioVerifier {
     }
 
     INativeEconomicFinality public immutable finality;
+    NativeAccountProofVerifier public immutable accountProofs;
     address public immutable pool;
     address public immutable gate;
     uint64 public immutable genesisTime;
@@ -123,6 +124,7 @@ contract NativePortfolioVerifier {
     constructor(address finalityVerifier, address predictedPool, address predictedGate) {
         require(finalityVerifier.code.length != 0 && predictedPool != address(0) && predictedGate != address(0), "bad binding");
         finality = INativeEconomicFinality(finalityVerifier);
+        accountProofs = new NativeAccountProofVerifier();
         pool = predictedPool;
         gate = predictedGate;
         (uint64 slot, bytes32 root) = finality.economicCheckpoint();
@@ -175,10 +177,10 @@ contract NativePortfolioVerifier {
             checkpoint.executionDepositIndex >= snapshot.executionDepositIndex, "invalid execution cutoff");
         require(checkpoint.executionStateRootBranch.length == 9 && checkpoint.executionBlockBranch.length == 9 &&
             checkpoint.executionDepositIndexBranch.length == 5, "invalid proof length");
-        NativeSSZ.branch(root, checkpoint.executionStateRoot, 898, checkpoint.executionStateRootBranch);
+        NativeSSZ.branch(root, NativeSSZ.bytes64Root(checkpoint.executionStateRoot), 898, checkpoint.executionStateRootBranch);
         NativeSSZ.branch(root, NativeSSZ.uint64Root(checkpoint.executionBlock), 902, checkpoint.executionBlockBranch);
         NativeSSZ.branch(root, NativeSSZ.uint64Root(checkpoint.executionDepositIndex), 42, checkpoint.executionDepositIndexBranch);
-        uint256 cash = NativeAccountProof.balance(checkpoint.executionStateRoot, pool, checkpoint.accountProof);
+        uint256 cash = accountProofs.accountBalance(checkpoint.executionStateRoot, pool, checkpoint.accountProof);
         bytes32 headerRoot = finality.finalizedHeaderRoot();
         require(headerRoot != bytes32(0), "bad checkpoint");
         generation++;
@@ -238,7 +240,7 @@ contract NativePortfolioVerifier {
                 NativeSSZ.Withdrawal calldata withdrawal = item.withdrawals[j];
                 uint256 position = indexPositionPlusOne[withdrawal.validatorIndex];
                 if (position != 0 && item.header.slot > registrations[position - 1].admissionSlot &&
-                    keccak256(withdrawal.recipient) == keccak256(abi.encodePacked(pool))) {
+                    keccak512(withdrawal.recipient) == keccak512(abi.encodePacked(pool))) {
                     pending.withdrawals += uint256(withdrawal.amountShor) * SHOR_BASE_UNITS;
                 }
             }

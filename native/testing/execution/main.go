@@ -1,6 +1,14 @@
-// Command execution runs prototype contract bytecode in the pinned, unmodified
-// go-qrl QRVM. State, block time, and initial balances are explicit test fixtures.
-// It neither submits network transactions nor authenticates beacon finality.
+// Command execution runs contract bytecode in the pinned, unmodified go-qrl
+// QRVM of the QRL v2.0 RC1 Testnet. State, block time, and initial balances are
+// explicit test fixtures. It neither submits network transactions nor
+// authenticates beacon finality.
+//
+// A plan may set consensusRootSignatures. The runner then replaces the RC1
+// ML-DSA-87 precompile at address 3 for that plan only: an input whose 64-byte
+// digest is a 32-byte root followed by 32 zero bytes is verified over the root,
+// as the precompile of go-qrl 9b404c38 did. Qrysm signs 32-byte roots and the
+// RC1 precompile verifies 64-byte messages only, so on RC1 itself every such
+// consensus signature fails. Reports of these plans name the emulation.
 package main
 
 import (
@@ -28,6 +36,7 @@ import (
 	"github.com/theQRL/go-qrl/crypto"
 	"github.com/theQRL/go-qrl/params"
 	"github.com/theQRL/go-qrl/qrl/tracers/logger"
+	cryptomldsa87 "github.com/theQRL/go-qrllib/crypto/ml_dsa_87"
 )
 
 type step struct {
@@ -50,14 +59,52 @@ type step struct {
 type fixtureAllocation struct {
 	code    []byte
 	nonce   uint64
-	storage map[common.Hash]common.StorageValue64
+	storage map[common.Hash512]common.StorageValue64
 }
 
 type plan struct {
-	Origin   string            `json:"origin"`
-	Accounts map[string]string `json:"accounts"`
-	Time     uint64            `json:"time"`
-	Steps    []step            `json:"steps"`
+	Origin                  string            `json:"origin"`
+	Accounts                map[string]string `json:"accounts"`
+	Time                    uint64            `json:"time"`
+	ConsensusRootSignatures bool              `json:"consensusRootSignatures"`
+	Steps                   []step            `json:"steps"`
+}
+
+const (
+	rootDigestBytes  = 32
+	wordDigestBytes  = 64
+	mldsaKeyBytes    = cryptomldsa87.CRYPTO_PUBLIC_KEY_BYTES
+	mldsaSigBytes    = cryptomldsa87.CRYPTO_BYTES
+	mldsaFixedPrefix = wordDigestBytes + mldsaKeyBytes + mldsaSigBytes
+)
+
+var rc1MLDSA87 = vm.PrecompiledContractsZond[common.BytesToAddress([]byte{3})]
+
+// consensusRootMLDSA87 is the labelled emulation described in the package
+// comment. Every other input goes to the unmodified RC1 precompile.
+type consensusRootMLDSA87 struct{}
+
+func (consensusRootMLDSA87) RequiredGas(input []byte) uint64 { return rc1MLDSA87.RequiredGas(input) }
+
+func (consensusRootMLDSA87) Name() string { return "consensus-root ML-DSA-87 emulation" }
+
+func (consensusRootMLDSA87) Run(input []byte) ([]byte, error) {
+	if len(input) <= mldsaFixedPrefix || !bytes.Equal(input[rootDigestBytes:wordDigestBytes], make([]byte, rootDigestBytes)) {
+		return rc1MLDSA87.Run(input)
+	}
+	context := input[mldsaFixedPrefix+1:]
+	if len(context) != int(input[mldsaFixedPrefix]) {
+		return nil, nil
+	}
+	key, err := cryptomldsa87.ParsePublicKey(input[wordDigestBytes : wordDigestBytes+mldsaKeyBytes])
+	if err != nil {
+		return nil, nil
+	}
+	signature := [mldsaSigBytes]byte(input[wordDigestBytes+mldsaKeyBytes : mldsaFixedPrefix])
+	if !cryptomldsa87.Verify(context, input[:rootDigestBytes], signature, key) {
+		return nil, nil
+	}
+	return common.LeftPadBytes([]byte{1}, wordDigestBytes), nil
 }
 
 type runner struct {
@@ -352,7 +399,7 @@ func (r *runner) run(s step) (uint64, error) {
 				return 0, fmt.Errorf("deployment produced empty code")
 			}
 			if constructorTrace != nil {
-				storage := make(map[common.Hash]common.StorageValue64)
+				storage := make(map[common.Hash512]common.StorageValue64)
 				for _, entry := range constructorTrace.StructLogs() {
 					for key := range entry.Storage {
 						storage[key] = r.config.State.GetState(address, key)
@@ -473,13 +520,19 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	boundary := "Actual QRVM and intrinsic gas; synthetic execution environment; no transaction fees debited. Any withdrawal-credit operation executes the native credit routine with an explicitly synthetic unauthenticated payload. Any fixture-predeploy operation creates an explicit synthetic genesis allocation from constructor-executed native code and full-width storage; it changes no network state."
+	if input.ConsensusRootSignatures {
+		vm.PrecompiledContractsZond[common.BytesToAddress([]byte{3})] = consensusRootMLDSA87{}
+		boundary += " This plan replaces the RC1 ML-DSA-87 precompile with the consensus-root emulation: Qrysm signs 32-byte roots, which the unmodified RC1 precompile cannot verify."
+		fmt.Println("NOTE consensus-root ML-DSA-87 emulation active: not RC1 precompile behaviour")
+	}
 	r := &runner{base: filepath.Dir(*planFile), addresses: make(map[string]common.Address), abis: make(map[string]abi.ABI)}
 	origin, err := r.address(input.Origin)
 	if err != nil {
 		panic(err)
 	}
 	r.config = runtime.Config{Origin: origin, State: db, Time: input.Time, GasLimit: params.MaxGasLimit,
-		BlockNumber: big.NewInt(1), ChainConfig: &params.ChainConfig{ChainID: big.NewInt(3151916)}}
+		BlockNumber: big.NewInt(1), ChainConfig: &params.ChainConfig{ChainID: big.NewInt(32382)}}
 	for address, amount := range input.Accounts {
 		a, err := r.address(address)
 		if err != nil {
@@ -507,8 +560,9 @@ func main() {
 	}
 	if *reportFile != "" {
 		encoded, err := json.MarshalIndent(map[string]any{
-			"steps":    measurements,
-			"boundary": "Actual QRVM and intrinsic gas; synthetic execution environment; no transaction fees debited. Any withdrawal-credit operation executes the native credit routine with an explicitly synthetic unauthenticated payload. Any fixture-predeploy operation creates an explicit synthetic genesis allocation from constructor-executed native code and full-width storage; it changes no network state.",
+			"steps":                   measurements,
+			"boundary":                boundary,
+			"consensusRootSignatures": input.ConsensusRootSignatures,
 		}, "", "  ")
 		if err != nil {
 			panic(err)

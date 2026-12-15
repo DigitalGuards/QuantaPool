@@ -9,11 +9,12 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../..');
 const output = path.join(root, 'build/native');
 const toolchain = JSON.parse(fs.readFileSync(path.join(root, 'config/hyperion-toolchain.json')));
-const sourceLock = JSON.parse(fs.readFileSync(path.join(root, 'native/network/source-lock.json')));
-const compiler =
-  process.env.HYPERION_COMPILER ||
-  process.env.HYPC_BIN ||
-  path.join(root, 'findings/native-network-20260915/sources/hyperion/build/hypc/hypc');
+const upstream = JSON.parse(fs.readFileSync(path.join(root, 'config/qrl-upstream-sources.json')));
+const sourceLock = {
+  'go-qrl': upstream.repositories['go-qrl'].commit,
+  goBuildToolchain: upstream.network.goBuildToolchain,
+};
+const compiler = process.env.HYPERION_COMPILER || process.env.HYPC_BIN || 'hypc';
 fs.mkdirSync(output, { recursive: true });
 
 function run(command, args, options = {}) {
@@ -35,7 +36,10 @@ if (!(version.stdout + version.stderr).includes(toolchain.compilerVersion))
   throw new Error(
     'Native tests require the reviewed Hyperion version from config/hyperion-toolchain.json'
   );
-const compilerHash = createHash('sha256').update(fs.readFileSync(compiler)).digest('hex');
+const compilerPath = compiler.includes(path.sep)
+  ? compiler
+  : run('sh', ['-c', 'command -v "$1"', 'sh', compiler]).stdout.trim();
+const compilerHash = createHash('sha256').update(fs.readFileSync(compilerPath)).digest('hex');
 if (compilerHash !== toolchain.compilerSha256)
   throw new Error(
     'Native tests require the reviewed Hyperion binary hash from config/hyperion-toolchain.json'

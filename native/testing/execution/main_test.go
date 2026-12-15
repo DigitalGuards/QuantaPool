@@ -35,10 +35,10 @@ func TestSyntheticPredeploymentPreservesNativeStorageWidth(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := common.BytesToAddress(bytes.Repeat([]byte{0x42}, 64))
-	key := common.BytesToHash([]byte{1})
+	key := common.BytesToHash512([]byte{1})
 	value := common.BytesToStorageValue64(bytes.Repeat([]byte{0xa5}, 64))
 	r := runner{addresses: make(map[string]common.Address), abis: make(map[string]abi.ABI),
-		allocations: map[string]fixtureAllocation{"copy": {[]byte{0}, 1, map[common.Hash]common.StorageValue64{key: value}}}}
+		allocations: map[string]fixtureAllocation{"copy": {[]byte{0}, 1, map[common.Hash512]common.StorageValue64{key: value}}}}
 	r.config.State = db
 	input := step{Op: "fixture-predeploy", ID: "canonical", Source: "@copy", Target: target.String()}
 	if _, err := r.run(input); err != nil {

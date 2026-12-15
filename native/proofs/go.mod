@@ -3,8 +3,10 @@ module github.com/DigitalGuards/QuantaPool/native/proofs
 go 1.26.5
 
 require (
-	github.com/theQRL/go-qrl v0.0.0-20260326201015-e36df34a2434
-	github.com/theQRL/qrysm v0.0.0
+	github.com/prysmaticlabs/fastssz v0.0.0-20260421202104-7a6eb71e6e45
+	github.com/theQRL/go-qrl v0.3.4-0.20261210111249-e57097591fde
+	github.com/theQRL/go-qrllib v0.11.0
+	github.com/theQRL/qrysm v0.0.0-20261210142531-4224177a6c2d
 )
 
 require (
@@ -133,7 +135,6 @@ require (
 	github.com/prometheus/common v0.64.0 // indirect
 	github.com/prometheus/procfs v0.16.1 // indirect
 	github.com/prometheus/prom2json v1.3.0 // indirect
-	github.com/prysmaticlabs/fastssz v0.0.0-20221107182844-78142813af44 // indirect
 	github.com/prysmaticlabs/gohashtree v0.0.5-beta // indirect
 	github.com/prysmaticlabs/prombbolt v0.0.0-20210126082820-9b7adba6db7c // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
@@ -148,7 +149,6 @@ require (
 	github.com/spaolacci/murmur3 v1.1.0 // indirect
 	github.com/syndtr/goleveldb v1.0.1-0.20220721030215-126854af5e6d // indirect
 	github.com/theQRL/go-bitfield v0.0.0-20231204084259-f3b877be8f63 // indirect
-	github.com/theQRL/go-qrllib v0.9.0 // indirect
 	github.com/thomaso-mirodin/intmath v0.0.0-20160323211736-5dc6d854e46e // indirect
 	github.com/tklauser/go-sysconf v0.3.13 // indirect
 	github.com/tklauser/numcpus v0.7.0 // indirect
@@ -195,13 +195,7 @@ require (
 	sigs.k8s.io/yaml v1.3.0 // indirect
 )
 
-replace github.com/theQRL/qrysm => github.com/cyyber/qrysm v0.2.1-0.20260915075052-3b816311ac3e
-
 // Match the exact dependency overrides of the pinned, unmodified Qrysm module.
-replace github.com/theQRL/go-qrl => github.com/cyyber/go-qrl v0.3.2-0.20260830102207-9b404c38a63b
-
-replace github.com/theQRL/go-qrllib => github.com/cyyber/go-qrllib v0.1.1-0.20260710194509-cfa61a5adb6f
-
 replace github.com/json-iterator/go => github.com/prestonvanloon/go v1.1.7-0.20190722034630-4f2e55fcf87b
 
 replace github.com/grpc-ecosystem/grpc-gateway/v2 => github.com/theQRL/grpc-gateway/v2 v2.0.0-20250214142603-49067762c97f

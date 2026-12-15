@@ -28,11 +28,13 @@ interface INativeCanonicalDeposit {
 contract NativeValidatorGate {
     uint256 public constant BOOTSTRAP_AMOUNT = 2_000 quanta;
     uint256 public constant TOP_UP_AMOUNT = 38_000 quanta;
-    bytes32 public constant DEPOSIT_RUNTIME_SHA256 = 0x73b5c62b351824e49a9681e99813d70ee3f1238372a79e0dd1afac5f88700fc1;
+    /// @dev SHA-256 of the canonical deposit runtime at 0x42..42 on the QRL v2.0
+    ///      RC1 Testnet (qrysm 4224177a deposit_contract.hyp, 9,124 bytes).
+    bytes32 public constant DEPOSIT_RUNTIME_SHA256 = 0x281ca3dc41bf5de17586716bfc92bf25fa7f86e20426939d16a395938d73d885;
 
     struct DepositData {
         bytes publicKey;
-        bytes32 randaoCommitment;
+        bytes64 randaoCommitment;
         bytes signature;
         bytes32 dataRoot;
     }
@@ -47,14 +49,14 @@ contract NativeValidatorGate {
     address public immutable validatorOperator;
     bytes32 public immutable depositDomain;
     bytes32 public immutable exitDomain;
-    mapping(bytes32 => Preparation) public preparations;
+    mapping(bytes64 => Preparation) public preparations;
     mapping(uint64 => Exit) private exits;
     FundingRecord[] private funding;
     uint64[] private fundedIndices;
     uint256 public nextExitPosition;
     bool private entered;
 
-    event BootstrapPrepared(bytes32 indexed keyHash, address beneficiary, uint64 depositIndex);
+    event BootstrapPrepared(bytes64 indexed keyHash, address beneficiary, uint64 depositIndex);
     event PublicExitStored(uint64 indexed validatorIndex, uint64 epoch, bytes signature);
     event ValidatorFunded(uint64 indexed validatorIndex, uint64 depositIndex, uint256 amount);
     event ValidatorExitRequested(uint64 indexed validatorIndex);
@@ -88,7 +90,7 @@ contract NativeValidatorGate {
     function bootstrapValidator(DepositData calldata data) external payable guarded {
         require(msg.sender == validatorOperator && msg.value == BOOTSTRAP_AMOUNT && finality.status() == 0 && pool.poolStatus() == 0 && portfolio.registryCount() < 64 &&
             !pool.recovering() && pool.stage() == 0, "bootstrap unavailable");
-        bytes32 keyHash = keccak256(data.publicKey);
+        bytes64 keyHash = keccak512(data.publicKey);
         require(preparations[keyHash].beneficiary == address(0) && block.number < type(uint64).max, "existing preparation");
         _verifyDeposit(data, 2_000_000_000_000);
         preparations[keyHash] = Preparation(msg.sender, uint64(block.number), false);
@@ -98,7 +100,7 @@ contract NativeValidatorGate {
 
     function admitAndFundValidator(NativeSSZ.ValidatorWitness calldata witness,
         DepositData calldata topup, bytes calldata exitSignature) external guarded {
-        Preparation storage preparation = preparations[keccak256(topup.publicKey)];
+        Preparation storage preparation = preparations[keccak512(topup.publicKey)];
         require(preparation.beneficiary != address(0) && !preparation.admitted && !exits[witness.index].funded,
             "unknown or funded preparation");
         (uint64 slot, bytes32 root) = finality.economicCheckpoint();
@@ -164,12 +166,14 @@ contract NativeValidatorGate {
     function _verifyDeposit(DepositData calldata data, uint64 amountShor) private view {
         bytes32 message = sha256(abi.encodePacked(
             sha256(abi.encodePacked(NativeSSZ.publicKeyRoot(data.publicKey), sha256(abi.encodePacked(address(pool))))),
-            sha256(abi.encodePacked(NativeSSZ.uint64Root(amountShor), data.randaoCommitment))));
+            sha256(abi.encodePacked(NativeSSZ.uint64Root(amountShor), NativeSSZ.bytes64Root(data.randaoCommitment)))));
         _verifySignature(sha256(abi.encodePacked(message, depositDomain)), data.publicKey, data.signature);
     }
     function _verifySignature(bytes32 root, bytes calldata publicKey, bytes calldata signature) private view {
         require(publicKey.length == 2592 && signature.length == 4627, "signature length");
-        (bool ok, bytes memory result) = address(3).staticcall(abi.encodePacked(root, publicKey, signature, hex"085a4f4e4401010000"));
+        // RC1 verifies a 64-byte message only; Qrysm signs this 32-byte root.
+        // See NativeFinalityVerifier: on RC1 this check fails closed.
+        (bool ok, bytes memory result) = address(3).staticcall(abi.encodePacked(bytes64(root), publicKey, signature, hex"085a4f4e4401010000"));
         require(ok && result.length == 64 && abi.decode(result, (uint512)) == 1, "invalid signature");
     }
 }
