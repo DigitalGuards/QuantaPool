@@ -65,6 +65,8 @@
     "js-yaml": "4.3.2",
     "nanoid": "3.3.18",
     "postcss": "8.5.25",
-    "socket.io-parser": "4.2.7"
+    "socket.io-parser": "4.2.7",
+    "@theqrl/wallet.js": "6.4.0",
+    "@theqrl/mldsa87": "2.2.1"
   }
 }
