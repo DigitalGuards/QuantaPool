@@ -213,7 +213,7 @@ result.scale = {
   pinnedMainnetSecondsPerSlot: 60,
   pinnedMainnetSlotsPerEpoch: 128,
   committeePeriodSlots: 1024,
-  caveat: 'Upper-bound projection from measured key-cache cost, not an executed 100000-validator network. Calldata and signature count stay positional; complete portfolio proof work grows with owned validators and elapsed occupied blocks. VM totals exclude signed-transaction envelope costs. Freshness 768 slots and recovery 8192 slots are the RC1 test values; production windows require separate review.'
+  caveat: 'Upper-bound projection from measured key-cache cost; no 100000-validator network was executed. Calldata and signature count stay positional; complete portfolio proof work grows with owned validators and elapsed occupied blocks. VM totals exclude signed-transaction envelope costs. Freshness 768 slots and recovery 8192 slots are the RC1 test values; production windows require separate review.'
 };
 fs.writeFileSync(path.join(output, 'finality-results.json'), `${JSON.stringify(result, null, 2)}\n`);
 console.log(JSON.stringify(result, null, 2));
