@@ -141,7 +141,7 @@ export const PositionPanel = observer(() => {
             ? "It joins the pool after the next checkpoint. After that you take it out through the withdrawal line."
             : pool && !hasValidators(pool)
               ? "No validator runs yet, so nothing is earned for now."
-              : `Value at the last checkpoint${pool ? `, block ${pool.lastCheckpointBlock.toLocaleString("en-US")}` : ""}. It can go down after validator losses.`}
+              : `Value at the last checkpoint${pool ? `, block ${pool.lastCheckpointBlock.toLocaleString("en-US")}` : ""}${account.rewards > 0n ? ", before the 10% fee on rewards" : ""}. It can go down after validator losses.`}
       </p>
     </section>
   );

@@ -167,7 +167,8 @@ const RequestCard = observer(() => {
       </div>
       <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
         The final value is set at a later checkpoint, when your Quanta is set
-        aside. There is no fixed waiting time.
+        aside. The 10% fee on rewards comes off then. There is no fixed waiting
+        time.
       </p>
     </section>
   );
