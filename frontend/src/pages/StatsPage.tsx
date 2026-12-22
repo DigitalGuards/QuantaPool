@@ -105,7 +105,7 @@ export const StatsPage = observer(() => {
             Fee and rewards
           </h2>
           <p className="mt-2 text-muted-foreground">
-            The operator earns only when you do.
+            The fee comes out of rewards. Your deposit is never charged.
           </p>
           <Rows
             className="mt-4 border-y border-border"
