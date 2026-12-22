@@ -65,7 +65,7 @@ export function Steps() {
         <Step
           number={1}
           title="Put in any amount"
-          text="Large and small deposits go into one pool. Until yours starts earning, you can take it back."
+          text="Large and small deposits go into one pool. You can take yours back until it joins."
           scene={<PoolingScene className="w-full" />}
           tint="var(--tint-blue)"
           className="lg:col-span-7"

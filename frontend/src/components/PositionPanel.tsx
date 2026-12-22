@@ -7,22 +7,23 @@ import { Rows } from "@/components/Rows";
 import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
 import { formatAmount } from "@/utils/format";
+import { hasValidators } from "@/utils/poolView";
 import { cn } from "@/utils/cn";
 
 const STEPS = [
   { label: "Deposited", icon: Check },
   { label: "Next checkpoint", icon: Hourglass },
-  { label: "Earning", icon: Droplet },
+  { label: "In the pool", icon: Droplet },
 ] as const;
 
-/** The way of a new deposit: paid in, waiting for a checkpoint, earning. */
+/** The way of a new deposit: paid in, waiting for a checkpoint, in the pool. */
 const DepositSteps = observer(
   ({ pending, only }: { pending: bigint; only: boolean }) => {
     return (
       <div className="mt-5 rounded-2xl bg-white/8 p-4">
         <p className="text-sm">
           {only ? (
-            "Not started yet. You can take it back until it does."
+            "Not in the pool yet. You can take it back until it is."
           ) : (
             <>
               <Quanta value={pending} /> on its way in. You can take it back
@@ -137,8 +138,10 @@ export const PositionPanel = observer(() => {
         {recovering
           ? "Your share was fixed when the pool closed. More can follow when validators return their stake."
           : waiting
-            ? "It starts earning after the next checkpoint. After that you take it out through the withdrawal line."
-            : `Value at the last checkpoint${pool ? `, block ${pool.lastCheckpointBlock.toLocaleString("en-US")}` : ""}. It can go down after validator losses.`}
+            ? "It joins the pool after the next checkpoint. After that you take it out through the withdrawal line."
+            : pool && !hasValidators(pool)
+              ? "No validator runs yet, so nothing is earned for now."
+              : `Value at the last checkpoint${pool ? `, block ${pool.lastCheckpointBlock.toLocaleString("en-US")}` : ""}. It can go down after validator losses.`}
       </p>
     </section>
   );

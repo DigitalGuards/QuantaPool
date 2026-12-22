@@ -60,7 +60,7 @@ export function poolParts(
     {
       key: "validators",
       label: "With validators",
-      help: "Staked and earning",
+      help: "Staked, earns once started",
       value: working,
     },
     {
@@ -82,6 +82,13 @@ export function poolParts(
       value: pool.claimReserve + pool.feeReserve,
     },
   ];
+}
+
+/** Whether any stake is out with a validator; without one nothing is earned. */
+export function hasValidators(
+  pool: Pick<PoolNumbers, "riskAssets" | "freeCash">,
+): boolean {
+  return pool.riskAssets > pool.freeCash;
 }
 
 /** Whether a wallet has anything in the pool, in any state. */

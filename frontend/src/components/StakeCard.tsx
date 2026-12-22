@@ -49,7 +49,7 @@ export const StakeCard = observer(() => {
       <Rows
         className="mt-2 px-1"
         rows={[
-          ["Starts earning", "After the next checkpoint"],
+          ["Joins the pool", "After the next checkpoint"],
           ["Fee", "10% of your rewards"],
         ]}
       />

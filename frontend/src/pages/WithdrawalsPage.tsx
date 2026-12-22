@@ -29,7 +29,7 @@ const Explain = observer(() => {
     ],
     [
       "Wait for your turn",
-      "The pool pays from its cash first. When that runs out, a validator has to stop, and no date can be given for that. Until your turn, your stake keeps earning and can still lose value.",
+      "The pool pays from its cash first. When that runs out, a validator has to stop, and no date can be given for that. Until your turn, your stake still shares in rewards and losses.",
     ],
     [
       "Claim it",
@@ -143,8 +143,8 @@ const RequestCard = observer(() => {
         )}
         {!account.hasPosition && !request && (
           <Notice>
-            You have no stake that is earning yet, so there is nothing to take
-            out here.
+            You have no stake in the pool yet, so there is nothing to take out
+            here.
           </Notice>
         )}
       </div>
@@ -236,7 +236,7 @@ const ClaimPanel = observer(() => {
             ]}
           />
           <p className="mt-2 text-sm leading-relaxed text-white/90">
-            It keeps earning, and can lose value, until it is set aside.
+            It still shares in rewards and losses until it is set aside.
           </p>
           <button
             type="button"
