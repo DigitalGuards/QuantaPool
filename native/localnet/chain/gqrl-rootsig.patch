@@ -1,0 +1,31 @@
+diff --git a/core/vm/contracts.go b/core/vm/contracts.go
+index 6ed205f1..6b9689c5 100644
+--- a/core/vm/contracts.go
++++ b/core/vm/contracts.go
+@@ -172,6 +172,26 @@ func (*mldsa87Verify) RequiredGas([]byte) uint64 {
+ }
+ 
+ func (*mldsa87Verify) Run(input []byte) ([]byte, error) {
++	// LOCAL FIXTURE (QuantaPool private test chain only, image qp-local/...):
++	// a 64-byte digest that is a 32-byte consensus signing root followed by
++	// 32 zero bytes is verified over the 32-byte root, exactly as the
++	// consensusRootMLDSA87 emulation in QuantaPool native/testing/execution.
++	// Every other input keeps the unmodified RC1 behaviour below.
++	if len(input) > mldsa87VerifyContextLengthOffset && bytes.Equal(input[32:mldsa87VerifyDigestLength], make([]byte, 32)) {
++		rootContext := input[mldsa87VerifyContextOffset:]
++		if len(rootContext) != int(input[mldsa87VerifyContextLengthOffset]) {
++			return nil, nil
++		}
++		rootKey, err := cryptomldsa87.ParsePublicKey(input[mldsa87VerifyPublicKeyOffset:mldsa87VerifySignatureOffset])
++		if err != nil {
++			return nil, nil
++		}
++		rootSignature := [cryptomldsa87.CRYPTO_BYTES]byte(input[mldsa87VerifySignatureOffset:mldsa87VerifyContextLengthOffset])
++		if !cryptomldsa87.Verify(rootContext, input[:32], rootSignature, rootKey) {
++			return nil, nil
++		}
++		return common.CopyBytes(trueWord), nil
++	}
+ 	if len(input) < mldsa87VerifyMinInputLength {
+ 		return nil, nil
+ 	}

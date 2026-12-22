@@ -23,6 +23,7 @@ The plans cover:
 - Full loss with multiple pending exits, a refundable pending depositor, immutable recovery proportions, later cash receipts, and no newly earned fees.
 - A zero-rounded FIFO head in a pool with positive assets and available cash, followed by a paid user withdrawal and later recovery of the preserved residual position.
 - A 40,000-unit multi-user pool with validator funding, rewards, losses, partial validator returns, and a complete terminal drain.
+- `twelve-stakers`: the private-chain lifecycle in miniature. Twelve stakers bring 40,250 Quanta, a cancelled deposit is refunded, 38,000 Quanta funds a validator, consensus income arrives, a late depositor of 5,000 Quanta buys at the proved value and gains none of the earlier income, a partial and a rewards-only request are paid, a full exit larger than free cash heads the FIFO and the 100 Quanta request behind it waits with nothing to claim, then the validator returns its principal and every position drains to zero with the 10% fee.
 - A historical execution cutoff normalized for a later deposit and an already paid claim.
 - Superseded pricing that preserves reserved user claims, earned fees and pending refunds, including a complete loss that finishes staging while retaining late-return rights.
 - A recipient which rejects payment, proving claim state and cash rollback, followed by a successful payment whose reentrant claim is rejected.

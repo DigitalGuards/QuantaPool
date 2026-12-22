@@ -856,3 +856,83 @@ test('a zero-rounded FIFO head preserves its position and allows a later cash-ba
   assert.equal(model.feeReserve, 0n);
   model.audit();
 });
+
+// The private-chain lifecycle plan of 22 Dec 2026: two larger stakers (10,000 and
+// 5,000 Quanta), ten small ones and the operator's own 2,000 Quanta preparation.
+// Admission needs free cash of 38,000 Quanta plus the 5% buffer on risk assets
+// plus the adopted 2,000, rounded up (NativeQrlPool.adoptAndReleaseBootstrap).
+const QUANTA = 10n ** 18n;
+const LIFECYCLE_STAKERS = {
+  A: 10_000n, B: 5_000n, s01: 3_900n, s02: 3_650n, s03: 3_400n, s04: 3_100n, s05: 2_850n,
+  s06: 2_600n, s07: 2_250n, s08: 1_800n, s09: 1_350n, s10: 350n,
+};
+const canFund = model => model.queueHead === model.requests.length &&
+  model.freeCash() >= 38_000n * QUANTA + mulDiv(model.riskAssets + 2_000n * QUANTA, 500n, 10_000n, true);
+
+test('pooled admission needs 40,105.263157894736842106 Quanta of activated user deposits', () => {
+  const minimum = 40_105_263_157_894_736_842_106n;
+  for (const [amount, admits] of [[40_000n * QUANTA, false], [minimum - 1n, false], [minimum, true]]) {
+    const model = new NativeAccountingModel({ feeRecipient: 'fee' });
+    model.deposit('users', amount);
+    settle(model);
+    assert.equal(canFund(model), admits, `${amount}`);
+  }
+});
+
+test('twelve stakers fund one validator, earn, exit through a blocked FIFO head and reconcile', () => {
+  const model = new NativeAccountingModel({ feeRecipient: 'fee', minDeposit: QUANTA });
+  for (const [id, amount] of Object.entries(LIFECYCLE_STAKERS)) model.deposit(id, amount * QUANTA);
+  const cancelled = model.deposit('X', 500n * QUANTA);
+  model.cancelPending('X', cancelled);
+  const pooled = Object.values(LIFECYCLE_STAKERS).reduce((sum, value) => sum + value, 0n) * QUANTA;
+  assert.equal(pooled, 40_250n * QUANTA);
+  settle(model);
+  assert(canFund(model));
+  model.fixtureStagingFresh = true;
+  model.fixtureAdmitCapital('operator', 2_000n * QUANTA);
+  model.fixtureFund(38_000n * QUANTA);
+  model.fixtureConsumeFunding(38_000n * QUANTA);
+  assert.equal(model.cash, 2_250n * QUANTA);
+  model.fixtureConsensus(12n * QUANTA);
+  settle(model);
+  const before = model.position('A').value;
+  model.deposit('late', 5_000n * QUANTA);
+  settle(model);
+  const lateValue = model.position('late').value;
+  assert(lateValue <= 5_000n * QUANTA && 5_000n * QUANTA - lateValue <= 1n, 'the late depositor buys at the proved value');
+  assert.equal(model.position('A').value, before);
+  model.fixtureConsensus(8n * QUANTA);
+  model.requestWithdrawal('s03', 1_000n * QUANTA);
+  settle(model);
+  const partial = model.claim('s03');
+  model.requestRewards('s05');
+  settle(model);
+  const rewards = model.claim('s05');
+  assert(rewards > 0n && rewards < QUANTA * 2n);
+  model.requestWithdrawal('A');
+  model.requestWithdrawal('s07', 100n * QUANTA);
+  settle(model);
+  assert.equal(model.queueHead, model.requests.length - 2, 'the larger FIFO head waits and nothing bypasses it');
+  assert.equal(model.claimReserve, 0n);
+  const exitGain = 5n * QUANTA;
+  model.fixtureConsensus(exitGain);
+  model.fixtureReturnPrincipal(model.validatorAssets);
+  for (const id of ['B', 's01', 's02', 's03', 's04', 's05', 's06', 's08', 's09', 's10', 'late', 'operator']) model.requestWithdrawal(id);
+  settle(model);
+  const paid = { s03: partial, s05: rewards };
+  for (const id of [...Object.keys(LIFECYCLE_STAKERS), 'late', 'operator']) {
+    if (model.user(id).principalClaim + model.user(id).rewardClaim > 0n) paid[id] = (paid[id] || 0n) + model.claim(id);
+  }
+  // s07 asked for 100 of its 2,250 and keeps the rest; it leaves last.
+  model.requestWithdrawal('s07');
+  settle(model);
+  paid.s07 += model.claim('s07');
+  const fee = model.claimFee('fee');
+  const gain = 25n * QUANTA;
+  const total = Object.values(paid).reduce((sum, value) => sum + value, 0n);
+  assert.equal(total + fee, pooled + 2_000n * QUANTA + 5_000n * QUANTA + gain);
+  assert(fee <= gain / 10n && gain / 10n - fee <= 14n, 'fee is ten percent less per-user rounding');
+  assert.equal(model.cash, 0n);
+  assert.equal(model.totalShares, 0n);
+  model.audit();
+});

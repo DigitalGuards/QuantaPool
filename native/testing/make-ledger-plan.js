@@ -10,10 +10,20 @@ const A = 'Q' + '11'.repeat(64),
   B = 'Q' + '22'.repeat(64),
   C = 'Q' + '33'.repeat(64),
   F = 'Q' + '44'.repeat(64);
+// Twelve stakers of the private-chain lifecycle run: 10,000 and 5,000 Quanta,
+// ten smaller ones, a cancelled deposit and a late depositor.
+const QUANTA = 10n ** 18n;
+const TWELVE = [10000n, 5000n, 3900n, 3650n, 3400n, 3100n, 2850n, 2600n, 2250n, 1800n, 1350n, 350n].map(
+  (amount, index) => ({ id: 'Q' + (0x51 + index).toString(16).repeat(64), amount: amount * QUANTA })
+);
+const LATE = 'Q' + '5d'.repeat(64),
+  CANCELLED = 'Q' + '5e'.repeat(64);
 function makePlan(kind) {
   const model = new NativeAccountingModel({ feeRecipient: F });
   const initialBalance = 10n ** 37n;
-  const suppliedCash = new Map([A, B, C, F].map((address) => [address, 0n]));
+  const stakers =
+    kind === 'twelve-stakers' ? [...TWELVE.map((s) => s.id), LATE, CANCELLED] : [A, B, C];
+  const suppliedCash = new Map([...stakers, A, F].map((address) => [address, 0n]));
   const steps = [
     {
       name: 'deploy synthetic economic-fixture ledger',
@@ -61,7 +71,7 @@ function makePlan(kind) {
       'consensusLossCarry',
     ])
       call(field, [], { want: [String(model[field])] });
-    for (const id of [A, B, C]) {
+    for (const id of stakers) {
       const view = model.position(id),
         u = model.user(id);
       call('positionValue', [id], { want: [String(view.value)] });
@@ -93,7 +103,7 @@ function makePlan(kind) {
       target: '@ledger',
       value: String(model.cash),
     });
-    for (const address of [A, B, C, F]) {
+    for (const address of [...new Set([...stakers, F])]) {
       steps.push({
         name: 'fixed beneficiary receives only its own native payments',
         op: 'balance',
@@ -489,10 +499,55 @@ function makePlan(kind) {
     assert.equal(model.user(B).pending, 50n);
     settle();
     drain();
+  } else if (kind === 'twelve-stakers') {
+    // Mirrors the private-chain run: 40,250 Quanta of users, one cancelled
+    // deposit, 38,000 funded to a validator, consensus income, a late
+    // depositor, a partial and a rewards-only request, and a FIFO head
+    // larger than free cash that the request behind it cannot bypass.
+    for (const s of TWELVE) deposit(s.id, s.amount);
+    const cancelled = deposit(CANCELLED, 500n * QUANTA);
+    model.cancelPending(CANCELLED, cancelled);
+    call('cancelPending', [String(cancelled)], { from: CANCELLED });
+    settle();
+    fund(38000n * QUANTA);
+    terminal(false);
+    gain(12n * QUANTA);
+    settle();
+    const before = model.position(TWELVE[0].id).value;
+    deposit(LATE, 5000n * QUANTA);
+    settle();
+    assert(5000n * QUANTA - model.position(LATE).value <= 1n);
+    assert.equal(model.position(TWELVE[0].id).value, before);
+    gain(8n * QUANTA);
+    request(TWELVE[4].id, 'requestWithdrawal', 1000n * QUANTA);
+    settle();
+    claim(TWELVE[4].id);
+    request(TWELVE[6].id, 'requestRewards');
+    settle();
+    claim(TWELVE[6].id);
+    request(TWELVE[0].id, 'requestWithdrawal');
+    request(TWELVE[8].id, 'requestWithdrawal', 100n * QUANTA);
+    settle();
+    assert.equal(model.queueHead, model.requests.length - 2);
+    assert.equal(model.claimReserve, 0n);
+    // The small request behind the blocked head has nothing to claim.
+    call('claim', [], { from: TWELVE[8].id, revert: '*' });
+    gain(5n * QUANTA);
+    returnAssets(38000n * QUANTA);
+    terminal(true);
+    settle();
+    for (const id of stakers) if (model.position(id).claimable > 0n) claim(id);
+    for (const id of stakers) if (model.user(id).shares > 0n) request(id, 'requestWithdrawal');
+    settle();
+    for (const id of stakers) if (model.position(id).claimable > 0n) claim(id);
+    fees();
+    check();
+    assert.equal(model.totalShares, 0n);
+    assert.equal(model.cash, 0n);
   } else throw new Error('unknown scenario ' + kind);
   const plan = {
     origin: A,
-    accounts: Object.fromEntries([A, B, C, F].map((a) => [a, String(initialBalance)])),
+    accounts: Object.fromEntries([...new Set([...stakers, A, B, C, F])].map((a) => [a, String(initialBalance)])),
     time: 1,
     steps,
   };
@@ -512,6 +567,7 @@ const scenarios = [
   'flow-cutoff',
   'superseded-reserves',
   'superseded-full-loss',
+  'twelve-stakers',
 ].map(makePlan);
 const callbackSteps = [
   { op: 'deploy', id: 'ledger', artifact: 'LedgerFixture', args: [F] },

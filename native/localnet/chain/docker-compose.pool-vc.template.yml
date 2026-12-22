@@ -1,0 +1,18 @@
+# Pool validator client: the one key prepared for the pool (index assigned on chain), tips to the operator.
+name: qplife
+services:
+  vc-@NAME@:
+    image: @VC_IMAGE@
+    container_name: qplife-vc-@NAME@
+    restart: unless-stopped
+    networks: [net]
+    command: [--accept-terms-of-use=true, --chain-config-file=/network-configs/config.yaml, --suggested-fee-recipient=@OPERATOR@,
+      --beacon-rpc-provider=cl:4000, --beacon-rest-api-provider=http://cl:3500, --graffiti=quantapool-@NAME@,
+      --wallet-dir=/poolkey/qrysm-wallet, --wallet-password-file=/poolkey/password.txt]
+    volumes: [./network-configs:/network-configs:ro, ../@NAME@:/poolkey]
+    cpuset: "5"
+    mem_limit: 512m
+    memswap_limit: 512m
+    logging: { driver: json-file, options: { max-size: "50m", max-file: "3" } }
+networks:
+  net: {}
