@@ -1,77 +1,52 @@
 import { NavLink, Link } from "react-router";
-import { observer } from "mobx-react-lite";
+import { ArrowUpFromLine, BookOpen, ChartPie, Droplet } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { ConnectButton } from "@/components/ConnectButton";
-import { useStore } from "@/stores/store";
-import { cn } from "@/utils/cn";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
-const navItems = [
-  { to: "/", label: "Stake" },
-  { to: "/withdrawals", label: "Withdrawals" },
-  { to: "/stats", label: "Stats" },
-  { to: "/how-it-works", label: "How it works" },
-];
+const NAV = [
+  { to: "/", label: "Stake", icon: Droplet },
+  { to: "/withdrawals", label: "Withdraw", icon: ArrowUpFromLine },
+  { to: "/stats", label: "Pool", icon: ChartPie },
+  { to: "/how-it-works", label: "How it works", icon: BookOpen },
+] as const;
 
-export const Header = observer(function Header() {
-  const { poolStore } = useStore();
-
+export function Header() {
   return (
-    <header className="sticky top-0 z-20 border-b border-border/60 bg-background/80 backdrop-blur">
-      <div className="mx-auto flex min-h-18 max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:flex-nowrap sm:py-0">
-        <div className="flex items-center gap-8 sm:self-stretch">
-          <Link to="/" aria-label="QuantaPool home">
-            <Logo />
+    <>
+      <header className="topbar">
+        <div className="shell grid min-h-16 grid-cols-[1fr_auto] items-center gap-2 rounded-full sm:gap-4 md:grid-cols-[1fr_auto_1fr] pl-3.5 pr-2 sm:pl-5">
+          <Link
+            to="/"
+            aria-label="QuantaPool home"
+            className="flex justify-self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            <Logo compact />
           </Link>
           <nav
             aria-label="Main navigation"
-            className="hidden items-stretch gap-6 lg:flex"
+            className="hidden items-center gap-5 md:flex lg:gap-8"
           >
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end
-                className="header-nav-link"
-              >
+            {NAV.map((item) => (
+              <NavLink key={item.to} to={item.to} end className="nav-link">
                 {item.label}
               </NavLink>
             ))}
           </nav>
+          <div className="flex items-center gap-1 justify-self-end">
+            <ThemeToggle />
+            <ConnectButton />
+          </div>
         </div>
-        <div className="flex w-full items-center justify-end gap-3 sm:w-auto">
-          <span
-            className="hidden items-center gap-2 text-xs font-medium text-muted-foreground sm:inline-flex"
-            title={
-              !poolStore.pool || poolStore.rpcError
-                ? "Network unavailable"
-                : poolStore.network.name
-            }
-          >
-            <span
-              aria-hidden
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                !poolStore.pool || poolStore.rpcError
-                  ? "bg-destructive text-destructive"
-                  : "bg-success text-success",
-              )}
-            />
-            {poolStore.network.shortName}
-          </span>
-          <ConnectButton />
-        </div>
-      </div>
-      {/* Mobile nav */}
-      <nav
-        aria-label="Mobile navigation"
-        className="flex items-center justify-around border-t border-border/60 lg:hidden"
-      >
-        {navItems.map((item) => (
-          <NavLink key={item.to} to={item.to} end className="header-nav-link">
-            {item.label}
+      </header>
+      <nav aria-label="Main navigation" className="tabbar md:hidden">
+        {NAV.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end className="tab-link">
+            <Icon className="h-5 w-5" aria-hidden />
+            {label}
           </NavLink>
         ))}
       </nav>
-    </header>
+    </>
   );
-});
+}

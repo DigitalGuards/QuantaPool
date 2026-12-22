@@ -29,6 +29,7 @@ export interface NativePoolMethods {
   stage(): ContractCall;
   pendingHead(): ContractCall;
   queueHead(): ContractCall;
+  requestCount(): ContractCall;
   totalShares(): ContractCall;
   recoveryPaid(): ContractCall;
   frozenShares(): ContractCall;

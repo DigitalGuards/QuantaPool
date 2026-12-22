@@ -4,26 +4,26 @@ import { useLocation } from "react-router";
 const CANONICAL_ORIGIN = "https://quantapool.com";
 
 const DEFAULT_META = {
-  title: "QuantaPool | Native QRL Pooled Staking",
+  title: "QuantaPool | Pooled Staking for QRL",
   description:
-    "Native QRL pooled staking with internal positions, deterministic rewards and user-triggered QRL claims.",
+    "Stake any amount of Quanta and share a QRL validator with others. Rewards and losses are shared by stake, and payouts go to your own wallet.",
 };
 const ROUTE_META: Record<string, { title: string; description: string }> = {
   "/": DEFAULT_META,
   "/withdrawals": {
-    title: "Withdrawals and Rewards | QuantaPool",
+    title: "Withdraw and Claim | QuantaPool",
     description:
-      "Request native QRL withdrawals, claim reserved cash and manage pending deposits.",
+      "Take out your stake or rewards, claim what is ready and take back a deposit that has not started.",
   },
   "/stats": {
-    title: "Protocol Stats | QuantaPool",
+    title: "The Pool in Numbers | QuantaPool",
     description:
-      "Native pool assets, cash reserves, pending deposits and earned operator fees.",
+      "What the pool holds, where it is, the last checkpoint and the fee.",
   },
   "/how-it-works": {
     title: "How It Works | QuantaPool",
     description:
-      "Native validator funding, authenticated accounting, withdrawal queues, losses and recovery.",
+      "How deposits fund QRL validators, how rewards and losses are shared, and how you get your Quanta back.",
   },
   "/legal": {
     title: "Project Status and Legal Notice | QuantaPool",
@@ -38,10 +38,15 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
  * quantapool.io mirror (same build, same host) self-identifies as a duplicate.
  */
 export function RouteSeo() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const target = hash ? document.getElementById(hash.slice(1)) : null;
+    if (target) target.scrollIntoView({ behavior: "smooth" });
+    else window.scrollTo(0, 0);
+  }, [pathname, hash]);
+
+  useEffect(() => {
     const meta = ROUTE_META[pathname] ?? DEFAULT_META;
     const canonicalPath = pathname in ROUTE_META ? pathname : "/";
     const canonicalUrl =

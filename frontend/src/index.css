@@ -54,64 +54,160 @@
   --color-popover: hsl(var(--popover));
   --color-popover-foreground: hsl(var(--popover-foreground));
 
+  --color-brand: hsl(var(--brand-text));
+
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
 }
 
-/* CSS Custom Properties for theming.
+/* CSS custom properties for theming.
 
-   "QRL Blue": one deep navy surface family, QRL's sky blue as the single
-   action color, a pale ice blue reserved for identity and informational
-   states, and layered glow + grain atmosphere behind everything. Values
-   are the canonical set from myqrlwallet-frontend. */
+   Two schemes with the same names: light is the default, [data-theme="dark"]
+   on <html> switches (index.html sets it before the first paint, the header
+   button changes it). Blue acts, orange is the pool: the droplet, rewards and
+   anything that is yours to collect. */
 @layer base {
   :root {
+    color-scheme: light;
+
+    --background: 210 50% 98%;
+    --foreground: 222 47% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 10%;
+
+    --primary: 203 92% 36%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Orange for fills and marks, a deeper step for text. */
+    --secondary: 24 95% 53%;
+    --secondary-foreground: 20 70% 10%;
+    --brand-text: 19 92% 36%;
+
+    --identity-accent: 203 92% 31%;
+    --identity-accent-foreground: 0 0% 100%;
+
+    --success: 158 80% 26%;
+    --success-foreground: 0 0% 100%;
+    --destructive: 0 72% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --muted: 212 40% 95%;
+    --muted-foreground: 218 14% 36%;
+    --accent: 206 70% 95%;
+    --accent-foreground: 222 47% 10%;
+
+    --border: 214 28% 89%;
+    --input: 214 26% 82%;
+    --ring: 203 92% 36%;
+    --radius: 0.75rem;
+
+    --hero-top: hsl(203 90% 96%);
+    --hero: linear-gradient(
+      180deg,
+      var(--hero-top) 0%,
+      hsl(203 86% 91%) 52%,
+      hsl(202 78% 82%) 100%
+    );
+    --panel: linear-gradient(150deg, hsl(205 92% 32%), hsl(217 78% 23%));
+    --bar-shadow:
+      0 1px 0 hsl(214 28% 89%), 0 12px 30px -18px hsl(222 50% 20% / 0.28);
+    --card-shadow:
+      0 1px 2px hsl(215 50% 20% / 0.05),
+      0 22px 44px -28px hsl(212 60% 20% / 0.3);
+    --lift-shadow:
+      0 2px 6px hsl(215 50% 20% / 0.07),
+      0 34px 64px -28px hsl(212 60% 20% / 0.42);
+
+    --tint-blue: hsl(203 88% 94%);
+    --tint-orange: hsl(30 100% 94%);
+    --tint-violet: hsl(248 80% 96%);
+    --tint-teal: hsl(172 50% 93%);
+
+    --liquid-1: #ffc04d;
+    --liquid-2: #f97316;
+    --liquid-3: #de3f0a;
+    --orbit-1: #5cbbff;
+    --orbit-2: #1976db;
+    --core-1: #9ad6ff;
+    --electron-ring: #ffffff;
+    --glass-1: hsl(0 0% 100% / 0.95);
+    --glass-2: hsl(30 100% 92% / 0.9);
+    --sheen: hsl(0 0% 100% / 0.72);
+    --bubble: hsl(40 100% 88% / 0.75);
+
+    /* Where the pool's Quanta is. Checked for colour vision and contrast. */
+    --part-1: #0b7fbf;
+    --part-2: #ea6712;
+    --part-3: #7c5ce0;
+    --part-4: #0e9f8e;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
     --background: 222 45% 6%;
     --foreground: 210 30% 96%;
-
-    --card: 222 38% 9%;
+    --card: 222 38% 9.5%;
     --card-foreground: 210 30% 96%;
-
-    --popover: 222 40% 7%;
+    --popover: 222 40% 8%;
     --popover-foreground: 210 30% 96%;
 
-    /* QRL sky blue: the single action color */
     --primary: 199 78% 55%;
     --primary-foreground: 205 80% 8%;
+    --secondary: 25 95% 58%;
+    --secondary-foreground: 20 70% 8%;
+    --brand-text: 30 96% 66%;
 
-    /* Brand accent token (rails, edges, badges), a sibling of primary */
-    --secondary: 200 82% 52%;
-    --secondary-foreground: 205 80% 8%;
-
-    /* Ice blue: the identity color (addresses, account markers) and
-       informational states. Sky blue acts, ice blue identifies. */
     --identity-accent: 196 60% 78%;
     --identity-accent-foreground: 205 60% 8%;
 
-    --success: 152 55% 48%;
+    --success: 152 55% 54%;
     --success-foreground: 152 80% 8%;
-
-    --muted: 222 30% 13%;
-    --muted-foreground: 215 15% 66%;
-
-    --accent: 222 30% 14%;
-    --accent-foreground: 210 30% 96%;
-
-    /* Lifted off the palette base (0 70% 55%) so 12px destructive text and
-       destructive text on a /15 tint both clear WCAG AA. The paired
-       foreground is a deep maroon, matching how primary pairs a dark
-       foreground with a bright accent. */
-    --destructive: 0 72% 64%;
+    --destructive: 0 78% 70%;
     --destructive-foreground: 0 60% 10%;
 
-    --border: 220 30% 17%;
-    --input: 220 30% 20%;
+    --muted: 222 30% 13%;
+    --muted-foreground: 215 16% 72%;
+    --accent: 206 45% 15%;
+    --accent-foreground: 210 30% 96%;
+
+    --border: 220 30% 18%;
+    --input: 220 26% 26%;
     --ring: 199 78% 55%;
 
-    --radius: 0.75rem;
+    --hero-top: hsl(222 45% 6%);
+    --hero: linear-gradient(
+      180deg,
+      var(--hero-top) 0%,
+      hsl(214 55% 9%) 50%,
+      hsl(205 70% 15%) 100%
+    );
+    --panel: linear-gradient(150deg, hsl(204 72% 27%), hsl(219 62% 17%));
+    --bar-shadow: 0 0 0 1px hsl(220 30% 18%);
+    --card-shadow: 0 22px 44px -28px rgb(0 0 0 / 0.8);
+    --lift-shadow: 0 34px 64px -30px rgb(0 0 0 / 0.9);
 
-    /* Top edge of the hero-card gradient. */
-    --hero-top: 205 55% 16%;
+    --tint-blue: hsl(206 52% 13%);
+    --tint-orange: hsl(24 42% 12%);
+    --tint-violet: hsl(246 34% 15%);
+    --tint-teal: hsl(176 36% 11%);
+
+    --core-1: #c4e8ff;
+    --electron-ring: hsl(214 50% 10%);
+    --glass-1: hsl(210 60% 60% / 0.13);
+    --glass-2: hsl(28 80% 50% / 0.1);
+    --sheen: hsl(0 0% 100% / 0.42);
+
+    --part-1: #2fa3e0;
+    --part-2: #ec7424;
+    --part-3: #9a7ff0;
+    --part-4: #19a897;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   /* Customized scrollbar */
@@ -149,30 +245,9 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Body is the scroll container here (unlike the wallet, which scrolls
-     #root): the atmosphere layers stay put via background-attachment: fixed
-     while content scrolls normally. */
   body {
     @apply text-foreground;
     background-color: hsl(var(--background));
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
-      radial-gradient(
-        52rem 34rem at 12% -8%,
-        hsl(199 78% 55% / 0.09),
-        transparent 62%
-      ),
-      radial-gradient(
-        44rem 30rem at 108% 112%,
-        hsl(196 60% 78% / 0.04),
-        transparent 60%
-      ),
-      radial-gradient(
-        60rem 44rem at 50% 120%,
-        hsl(222 45% 12% / 0.5),
-        transparent 70%
-      );
-    background-attachment: fixed;
     font-family: var(--font-sans);
     font-feature-settings: "ss01" on;
     text-rendering: optimizeLegibility;
@@ -185,6 +260,7 @@
   h1,
   h2,
   h3 {
+    text-wrap: balance;
     font-family: var(--font-display);
     letter-spacing: -0.02em;
   }
@@ -204,39 +280,102 @@
   }
 }
 
-/* Component-layer surfaces: sit below Tailwind utilities so per-card
-   overrides (border-l-4, bg-*, etc.) still win. */
 @layer components {
-  .header-nav-link {
+  .shell {
+    width: min(1180px, 100% - 32px);
+    margin-inline: auto;
+  }
+  @media (min-width: 768px) {
+    .shell {
+      width: min(1180px, 100% - 64px);
+    }
+  }
+
+  /* The bar floats over the first screen and stays in view. */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: 84px;
+    margin-bottom: -84px;
+    padding-top: 16px;
+    pointer-events: none;
+  }
+  .topbar > div {
+    pointer-events: auto;
+    background: hsl(var(--card));
+    box-shadow: var(--bar-shadow);
+  }
+
+  .nav-link {
     position: relative;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
     min-height: 2.75rem;
-    padding: 0.75rem 0.125rem;
     color: hsl(var(--muted-foreground));
-    font-size: 0.875rem;
+    font-size: 0.96875rem;
     font-weight: 500;
     white-space: nowrap;
     transition: color 160ms;
   }
-
-  .header-nav-link:hover,
-  .header-nav-link[aria-current="page"] {
+  .nav-link:hover,
+  .nav-link[aria-current="page"] {
     color: hsl(var(--foreground));
   }
-
-  .header-nav-link[aria-current="page"]::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    height: 2px;
-    background: hsl(var(--primary));
+  .nav-link[aria-current="page"] {
+    font-weight: 600;
   }
 
-  .header-nav-link:focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 4px;
+  /* Phone: the same four pages as a bar at the bottom. */
+  .tabbar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: hsl(var(--card));
+    border-top: 1px solid hsl(var(--border));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .tab-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 9px 4px 8px;
+    font-size: 0.71875rem;
+    font-weight: 500;
+    color: hsl(var(--muted-foreground));
+  }
+  .tab-link[aria-current="page"] {
+    color: hsl(var(--primary));
+    font-weight: 600;
+  }
+
+  /* The first screen ends in the surface of a pool. */
+  .hero {
+    position: relative;
+    background: var(--hero);
+    padding-top: 84px;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: clamp(26px, 3.4vw, 52px);
+    background: hsl(var(--background));
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 60' preserveAspectRatio='none'%3E%3Cpath d='M0 34c160-34 320-34 480-8s320 34 480 8 320-30 480 2v24H0z'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat;
+  }
+
+  /* Messages above the page take over the room the bar needs. */
+  .alerts {
+    padding: 96px 0 16px;
+    background: var(--hero-top);
+  }
+  .alerts + main .hero {
+    padding-top: 0;
   }
 
   /* Data voice: addresses, hashes. Anything the user compares character by
@@ -259,40 +398,45 @@
     letter-spacing: normal;
   }
 
-  /* Glass surface: the one card treatment used everywhere so pages stop
-     feeling stitched together. Solid-ish ink with a soft top sheen.
-     Deliberately NO backdrop-filter: it would give every card its own
-     stacking context, trapping z-indexed hover popovers beneath
-     later-painted sibling cards. Cards only ever sit over the flat
-     body atmosphere, so translucency alone reads the same. */
-  .surface-glass {
-    background:
-      linear-gradient(180deg, hsl(var(--foreground) / 0.045), transparent 42%),
-      hsl(var(--card) / 0.88);
-    border: 1px solid hsl(var(--foreground) / 0.08);
-    box-shadow:
-      0 1px 0 hsl(var(--foreground) / 0.05) inset,
-      0 18px 40px -24px hsl(222 50% 2% / 0.9);
+  /* The one card surface. A state is told by words and an icon; cards carry
+     no coloured edges. */
+  .surface {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--card-shadow);
+  }
+  .surface-lift {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--lift-shadow);
+  }
+  /* What the connected wallet owns: always white on this blue. */
+  .surface-panel {
+    background: var(--panel);
+    color: #fff;
+    box-shadow: var(--lift-shadow);
   }
 
-  /* Lifted edge treatment for "hero" cards (the stake form). Utility name
-     kept from the previous theme so in-flight branches keep applying
-     cleanly; the values are now QRL Blue. */
-  .surface-ember {
-    background:
-      linear-gradient(180deg, hsl(var(--hero-top) / 0.85), transparent 46%),
-      hsl(var(--card) / 0.86);
-    border: 1px solid hsl(var(--primary) / 0.22);
-    box-shadow:
-      0 1px 0 hsl(var(--primary) / 0.14) inset,
-      0 18px 44px -22px hsl(199 78% 40% / 0.28);
+  .field-amount:focus-within {
+    border-color: hsl(var(--ring));
+    box-shadow: 0 0 0 3px hsl(var(--ring) / 0.18);
+  }
+
+  details.fold > summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  details.fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  details.fold[open] .fold-mark {
+    transform: rotate(180deg);
   }
 }
 
 @layer utilities {
-  /* Orchestrated page entrance: apply .page-enter to a route's outer
-     wrapper; direct children rise in with a soft stagger. fill-mode is
-     backwards, NOT both: both would retain an identity transform and
+  /* Page entrance: direct children rise in with a soft stagger. fill-mode is
+     backwards: with both, an identity transform would stay behind and
      re-parent position:fixed descendants. */
   .page-enter > * {
     animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -303,51 +447,143 @@
   .page-enter > *:nth-child(3) {
     animation-delay: 120ms;
   }
-  .page-enter > *:nth-child(4) {
+  .page-enter > *:nth-child(n + 4) {
     animation-delay: 180ms;
   }
-  .page-enter > *:nth-child(n + 5) {
-    animation-delay: 240ms;
-  }
-
-  .animate-rise {
-    animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-
   @keyframes rise-in {
     from {
       opacity: 0;
-      transform: translateY(14px) scale(0.995);
+      transform: translateY(14px);
     }
     to {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translateY(0);
     }
   }
 
-  /* Soft pulsing halo for live/status dots. */
-  .glow-dot {
-    box-shadow: 0 0 0 0 currentColor;
-    animation: glow-pulse 2.4s ease-out infinite;
+  /* The droplet */
+  .vessel {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
   }
-
-  @keyframes glow-pulse {
+  .vessel .level {
+    transition: transform 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .vessel .wave {
+    animation: wave 7s linear infinite;
+  }
+  .vessel .wave-back {
+    opacity: 0.55;
+    animation-duration: 11s;
+    animation-direction: reverse;
+  }
+  @keyframes wave {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(280px);
+    }
+  }
+  .vessel .wave-back {
+    translate: 0 -9px;
+  }
+  .vessel .electron {
+    offset-path: path("M-196 0a196 70 0 1 0 392 0a196 70 0 1 0-392 0");
+    offset-rotate: 0deg;
+    offset-distance: 12%;
+    animation: orbit 14s linear infinite;
+  }
+  @keyframes orbit {
+    from {
+      offset-distance: 12%;
+    }
+    to {
+      offset-distance: 112%;
+    }
+  }
+  .vessel .ripple {
+    opacity: 0.55;
+    transform-origin: 240px 494px;
+    animation: ripple 5s ease-in-out infinite;
+  }
+  .vessel .ripple-2 {
+    opacity: 0.32;
+    animation-delay: 0.5s;
+  }
+  .vessel .ripple-3 {
+    opacity: 0.18;
+    animation-delay: 1s;
+  }
+  @keyframes ripple {
+    50% {
+      transform: scale(1.05);
+    }
+  }
+  .vessel .fall {
+    animation: fall 4.5s cubic-bezier(0.5, 0, 0.9, 0.6) infinite backwards;
+  }
+  .vessel .fall-2 {
+    animation-delay: 1.4s;
+  }
+  .vessel .fall-3 {
+    animation-delay: 2.9s;
+  }
+  @keyframes fall {
     0% {
-      box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent);
+      transform: translateY(-70px);
+      opacity: 0;
     }
-    70% {
-      box-shadow: 0 0 0 7px transparent;
+    12% {
+      opacity: 1;
+    }
+    34% {
+      transform: translateY(34px);
+      opacity: 1;
+    }
+    38%,
+    100% {
+      transform: translateY(40px);
+      opacity: 0;
+    }
+  }
+  .vessel .bubbles circle {
+    animation: bubble 6s ease-in infinite;
+  }
+  .vessel .bubbles circle:nth-child(2) {
+    animation-delay: 1.7s;
+  }
+  .vessel .bubbles circle:nth-child(3) {
+    animation-delay: 3.1s;
+  }
+  .vessel .bubbles circle:nth-child(4) {
+    animation-delay: 4.4s;
+  }
+  @keyframes bubble {
+    0% {
+      transform: translateY(60px);
+      opacity: 0;
+    }
+    20% {
+      opacity: 1;
     }
     100% {
-      box-shadow: 0 0 0 0 transparent;
+      transform: translateY(-110px);
+      opacity: 0;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .page-enter > *,
-    .animate-rise,
-    .glow-dot {
-      animation: none;
+    .vessel *,
+    .scene * {
+      animation: none !important;
+      transition: none !important;
+    }
+    .vessel .fall {
+      opacity: 0;
     }
   }
 }

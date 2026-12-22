@@ -64,4 +64,5 @@ export const getExplorerTxUrl = (hash: string): string | undefined =>
   explorer ? `${explorer}/tx/${encodeURIComponent(hash)}` : undefined;
 export const getExplorerAddressUrl = (address: string): string | undefined =>
   explorer ? `${explorer}/address/${encodeURIComponent(address)}` : undefined;
-export const NATIVE_UNIT = "QRL";
+/** Amounts are in Quanta; QRL is the name of the network. */
+export const NATIVE_UNIT = "Quanta";

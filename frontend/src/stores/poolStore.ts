@@ -127,6 +127,8 @@ export interface PoolStats {
   stage: bigint;
   pendingHead: bigint;
   queueHead: bigint;
+  /** All requests ever made; those from queueHead on are still in line. */
+  requestCount: bigint;
   totalShares: bigint;
   recoveryPaid: bigint;
   frozenShares: bigint;
@@ -172,7 +174,7 @@ export type ActivityType =
 
 export interface StakingActivity {
   type: ActivityType;
-  /** QRL amount involved (absent for cancellations). */
+  /** Amount involved (absent for cancellations). */
   qrlAmount: bigint | null;
   blockNumber: bigint;
   txHash: string;
@@ -202,8 +204,8 @@ interface Contracts {
   pool: NativePoolMethods;
 }
 
-/** Native QRL kept aside for gas when computing the max stakeable balance. */
-export const GAS_RESERVE = 5n * 10n ** 15n; // 0.005 QRL
+/** Quanta kept aside for gas when computing the max stakeable balance. */
+export const GAS_RESERVE = 5n * 10n ** 15n; // 0.005 Quanta
 
 function errorMessage(error: unknown): string {
   if (error instanceof ConnectionRejectedError)
@@ -326,7 +328,7 @@ export class PoolStore {
     );
   }
 
-  /** Max QRL the connected account can stake, keeping a little back for gas. */
+  /** Most Quanta the connected account can stake, keeping a little back for gas. */
   get stakeableBalance(): bigint | null {
     if (!this.account) return null;
     return this.account.qrlBalance > GAS_RESERVE
@@ -867,9 +869,9 @@ export class PoolStore {
   }
 
   async stake(amount: string): Promise<boolean> {
-    return this.runTx("Deposit QRL", async () => {
+    return this.runTx("Deposit", async () => {
       const value = parseUnits(amount);
-      if (value <= 0n) throw new Error("Enter a positive QRL amount");
+      if (value <= 0n) throw new Error("Enter an amount above zero");
       const { pool } = await this.getContracts();
       return {
         to: this.network.contracts.nativePool,
@@ -880,40 +882,30 @@ export class PoolStore {
     });
   }
   async requestUnstake(amount: string, full = false): Promise<boolean> {
-    return this.nativeCall("Request native withdrawal", (pool) =>
+    return this.nativeCall("Withdrawal request", (pool) =>
       pool.requestWithdrawal(nativeRequestAmount(amount, full)),
     );
   }
   async requestRewards(amount: string, full = false): Promise<boolean> {
-    return this.nativeCall("Request native rewards", (pool) =>
+    return this.nativeCall("Rewards request", (pool) =>
       pool.requestRewards(nativeRequestAmount(amount, full)),
     );
   }
   async claim(): Promise<boolean> {
-    return this.nativeCall("Claim QRL", (pool) => pool.claim(), true);
+    return this.nativeCall("Claim", (pool) => pool.claim(), true);
   }
   async claimRecovery(): Promise<boolean> {
-    return this.nativeCall(
-      "Claim recovered QRL",
-      (pool) => pool.claimRecovery(),
-      true,
-    );
+    return this.nativeCall("Payout", (pool) => pool.claimRecovery(), true);
   }
 
   async beginRecovery(): Promise<boolean> {
-    return this.nativeCall("Begin permanent cash recovery", (pool) =>
-      pool.beginRecovery(),
-    );
+    return this.nativeCall("Pool closing", (pool) => pool.beginRecovery());
   }
   async cancelRequest(): Promise<boolean> {
-    return this.nativeCall("Cancel request", (pool) => pool.cancelRequest());
+    return this.nativeCall("Cancellation", (pool) => pool.cancelRequest());
   }
   async cancelPending(id: bigint): Promise<boolean> {
-    return this.nativeCall(
-      "Refund pending deposit",
-      (pool) => pool.cancelPending(id),
-      true,
-    );
+    return this.nativeCall("Refund", (pool) => pool.cancelPending(id), true);
   }
   private async nativeCall(
     label: string,
@@ -1212,6 +1204,7 @@ export class PoolStore {
       "stage",
       "pendingHead",
       "queueHead",
+      "requestCount",
       "totalShares",
       "recoveryPaid",
       "frozenShares",
@@ -1240,6 +1233,7 @@ export class PoolStore {
         stage: readUnsignedInteger(data.stage),
         pendingHead: readUnsignedInteger(data.pendingHead),
         queueHead: readUnsignedInteger(data.queueHead),
+        requestCount: readUnsignedInteger(data.requestCount),
         totalShares: readUnsignedInteger(data.totalShares),
         recoveryPaid: readUnsignedInteger(data.recoveryPaid),
         frozenShares: readUnsignedInteger(data.frozenShares),

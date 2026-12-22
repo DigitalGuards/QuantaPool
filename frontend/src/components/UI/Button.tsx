@@ -5,26 +5,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/utils/cn";
 
 const buttonVariants = cva(
-  "cursor-pointer inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium ring-offset-background transition-[background-color,border-color,color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
+  "cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[0.9375rem] font-semibold transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-px disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_10px_24px_-12px_hsl(199_78%_45%/0.55),inset_0_1px_0_hsl(196_70%_86%/0.35)] hover:bg-primary/90",
-        secondary:
-          "bg-foreground/[0.06] text-foreground border border-foreground/10 hover:bg-foreground/10",
+          "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,hsl(var(--primary)),black_14%)]",
+        secondary: "bg-accent text-foreground hover:bg-muted",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border border-input bg-foreground/[0.03] hover:border-primary/40 hover:bg-primary/10 hover:text-foreground",
-        ghost: "hover:bg-primary/10 hover:text-primary",
+          "border border-input bg-card text-foreground hover:border-primary/50 hover:bg-accent",
+        onPanel:
+          "bg-white text-[hsl(214_80%_24%)] hover:bg-white/90 disabled:bg-white/10 disabled:text-white/90",
+        ghost: "hover:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
-        icon: "h-10 w-10",
+        default: "h-11 px-5",
+        sm: "h-10 rounded-[10px] px-4 text-sm",
+        lg: "h-14 rounded-2xl px-8 text-[1.0625rem]",
+        icon: "h-11 w-11",
       },
     },
     defaultVariants: {

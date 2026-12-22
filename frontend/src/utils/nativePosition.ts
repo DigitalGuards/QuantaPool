@@ -7,7 +7,7 @@ export function nativeRequestAmount(value: string, full = false): bigint {
   if (full) return MAX_NATIVE_REQUEST;
   const amount = parseUnits(value);
   if (amount <= 0n || amount >= MAX_NATIVE_REQUEST)
-    throw new Error("Enter a positive QRL amount");
+    throw new Error("Enter an amount above zero");
   return amount;
 }
 

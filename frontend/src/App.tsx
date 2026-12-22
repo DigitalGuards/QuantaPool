@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { observer } from "mobx-react-lite";
 import { BrowserRouter, Route, Routes } from "react-router";
-import { AlertTriangle, X } from "lucide-react";
+import { Alerts } from "@/components/Alerts";
 import { Header } from "@/components/Layout/Header";
 import { Footer } from "@/components/Layout/Footer";
 import { TxBanner } from "@/components/TxBanner";
@@ -39,42 +39,17 @@ const App = observer(() => {
       {/* The wallet a request is waiting for, named where the user is
           looking: a prompt can sit unseen behind the wallet's toolbar icon
           or on a paired device. It only informs, so clicks pass through. */}
-      <div className="pointer-events-none fixed right-4 top-20 z-50 w-[calc(100%-2rem)] max-w-sm">
+      <div className="pointer-events-none fixed right-4 top-24 z-50 w-[calc(100%-2rem)] max-w-sm">
         <ApprovalHint
           wallet={poolStore.approvalWallet}
           pending={approvalPending}
-          className="rounded-xl bg-background [&:has([shown])]:shadow-xl"
+          className="rounded-2xl bg-card [&:has([shown])]:shadow-xl"
         />
       </div>
 
-      {poolStore.rpcError && (
-        <div className="border-b border-destructive/40 bg-destructive/10">
-          <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-2 text-sm text-destructive">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            {poolStore.rpcError}
-          </div>
-        </div>
-      )}
+      <Alerts />
 
-      {poolStore.connectError && (
-        <div className="border-b border-secondary/40 bg-secondary/10">
-          <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-2 text-sm text-secondary">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span className="flex-1">{poolStore.connectError}</span>
-            <button
-              onClick={() => {
-                poolStore.dismissConnectError();
-              }}
-              className="cursor-pointer hover:text-foreground"
-              aria-label="Dismiss"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4">
+      <main className="w-full flex-1">
         <Routes>
           <Route path="/" element={<StakePage />} />
           <Route path="/withdrawals" element={<WithdrawalsPage />} />

@@ -664,6 +664,7 @@ const poolReads = [
   "stage",
   "pendingHead",
   "queueHead",
+  "requestCount",
   "totalShares",
   "recoveryPaid",
   "frozenShares",
