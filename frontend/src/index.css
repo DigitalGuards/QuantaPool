@@ -130,10 +130,10 @@
     --liquid-3: #de3f0a;
     --orbit-1: #5cbbff;
     --orbit-2: #1976db;
-    --core-1: #9ad6ff;
-    --electron-ring: #ffffff;
     --glass-1: hsl(0 0% 100% / 0.95);
     --glass-2: hsl(30 100% 92% / 0.9);
+    --omega: #ffffff;
+    --omega-edge: hsl(22 92% 48% / 0.32);
     --sheen: hsl(0 0% 100% / 0.72);
     --bubble: hsl(40 100% 88% / 0.75);
 
@@ -194,10 +194,10 @@
     --tint-violet: hsl(246 34% 15%);
     --tint-teal: hsl(176 36% 11%);
 
-    --core-1: #c4e8ff;
-    --electron-ring: hsl(214 50% 10%);
     --glass-1: hsl(210 60% 60% / 0.13);
     --glass-2: hsl(28 80% 50% / 0.1);
+    --omega: hsl(0 0% 100% / 0.96);
+    --omega-edge: hsl(20 90% 30% / 0.28);
     --sheen: hsl(0 0% 100% / 0.42);
 
     --part-1: #2fa3e0;
@@ -489,20 +489,6 @@
   }
   .vessel .wave-back {
     translate: 0 -9px;
-  }
-  .vessel .electron {
-    offset-path: path("M-196 0a196 70 0 1 0 392 0a196 70 0 1 0-392 0");
-    offset-rotate: 0deg;
-    offset-distance: 12%;
-    animation: orbit 14s linear infinite;
-  }
-  @keyframes orbit {
-    from {
-      offset-distance: 12%;
-    }
-    to {
-      offset-distance: 112%;
-    }
   }
   .vessel .ripple {
     opacity: 0.55;

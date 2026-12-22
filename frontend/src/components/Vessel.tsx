@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { cn } from "@/utils/cn";
+import { MARK_OMEGA } from "@/utils/mark";
 
 /** The droplet of the logo, ten times its size in a 480 x 520 picture. */
 const DROP =
@@ -20,8 +21,8 @@ interface VesselProps {
 }
 
 /**
- * The pool as a glass droplet: the liquid stands at `level`, the validator
- * circles it. All movement is CSS and stops under prefers-reduced-motion.
+ * The pool as the droplet of the logo: the liquid stands at `level` around the
+ * omega. All movement is CSS and stops under prefers-reduced-motion.
  */
 export function Vessel({
   level,
@@ -45,12 +46,6 @@ export function Vessel({
         <clipPath id={`${id}drop`}>
           <path d={DROP} />
         </clipPath>
-        <clipPath id={`${id}back`}>
-          <rect x="-260" y="-160" width="520" height="160" />
-        </clipPath>
-        <clipPath id={`${id}front`}>
-          <rect x="-260" y="0" width="520" height="160" />
-        </clipPath>
         <linearGradient id={`${id}liquid`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="var(--liquid-1)" />
           <stop offset="0.45" stopColor="var(--liquid-2)" />
@@ -60,14 +55,6 @@ export function Vessel({
           <stop offset="0" stopColor="var(--liquid-1)" />
           <stop offset="1" stopColor="var(--liquid-3)" />
         </linearGradient>
-        <linearGradient id={`${id}orbit`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="var(--orbit-1)" />
-          <stop offset="1" stopColor="var(--orbit-2)" />
-        </linearGradient>
-        <radialGradient id={`${id}core`} cx="0.36" cy="0.32" r="0.8">
-          <stop offset="0" stopColor="var(--core-1)" />
-          <stop offset="1" stopColor="var(--orbit-2)" />
-        </radialGradient>
         <radialGradient id={`${id}glass`} cx="0.35" cy="0.45" r="0.75">
           <stop offset="0" stopColor="var(--glass-1)" />
           <stop offset="1" stopColor="var(--glass-2)" />
@@ -119,27 +106,6 @@ export function Vessel({
         </g>
       )}
 
-      {/* Orbit, the half that runs behind the glass */}
-      <g transform="translate(240 300) rotate(-18)">
-        <g clipPath={url("back")}>
-          <ellipse
-            rx="196"
-            ry="70"
-            fill="none"
-            stroke={url("orbit")}
-            strokeWidth="9"
-            opacity="0.55"
-          />
-          <circle
-            className="electron"
-            r="17"
-            fill={url("core")}
-            stroke="var(--electron-ring)"
-            strokeWidth="4"
-          />
-        </g>
-      </g>
-
       <path d={DROP} fill={url("glass")} />
       <g clipPath={url("drop")}>
         <g
@@ -173,24 +139,15 @@ export function Vessel({
         strokeLinejoin="round"
       />
 
-      {/* Orbit, the half in front */}
-      <g transform="translate(240 300) rotate(-18)">
-        <g clipPath={url("front")}>
-          <ellipse
-            rx="196"
-            ry="70"
-            fill="none"
-            stroke={url("orbit")}
-            strokeWidth="10"
-          />
-          <circle
-            className="electron"
-            r="17"
-            fill={url("core")}
-            stroke="var(--electron-ring)"
-            strokeWidth="4"
-          />
-        </g>
+      {/* The omega of the logo; its edge keeps it readable without liquid */}
+      <g
+        transform="translate(-80 -60) scale(10)"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={MARK_OMEGA} stroke="var(--omega-edge)" strokeWidth="4.3" />
+        <path d={MARK_OMEGA} stroke="var(--omega)" strokeWidth="3.4" />
       </g>
     </svg>
   );
