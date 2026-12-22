@@ -1,6 +1,6 @@
+import { useEffect } from "react";
 import { observer } from "mobx-react-lite";
-import { X } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/UI/Card";
+import { ChevronRight, X } from "lucide-react";
 import { useStore } from "@/stores/store";
 
 /**
@@ -14,45 +14,63 @@ import { useStore } from "@/stores/store";
  */
 export const WalletPickerModal = observer(() => {
   const { poolStore } = useStore();
-  if (!poolStore.walletPickerOpen) return null;
+  const open = poolStore.walletPickerOpen;
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") poolStore.closeWalletPicker();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, poolStore]);
+  if (!open) return null;
   const wallets = poolStore.discoveredWallets;
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto [grid-template-columns:minmax(0,1fr)] bg-[hsl(222_50%_8%/0.55)] p-4"
       onClick={() => {
         poolStore.closeWalletPicker();
       }}
     >
-      <Card
-        className="w-full max-w-sm"
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="picker-title"
+        className="surface-lift w-full max-w-[26rem] rounded-[24px] p-6 sm:p-7"
         onClick={(e) => {
           e.stopPropagation();
         }}
       >
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">Connect a wallet</CardTitle>
-            <button
-              onClick={() => {
-                poolStore.closeWalletPicker();
-              }}
-              aria-label="Close"
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 id="picker-title" className="text-xl font-semibold">
+              Connect a wallet
+            </h2>
+            <p className="mt-1 text-[0.9375rem] text-muted-foreground">
+              {wallets.length === 0
+                ? "No QRL wallet found in this browser."
+                : "Your stake will belong to the wallet you pick."}
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            The QRL browser extension and MyQRLWallet (mobile and desktop) are
-            detected automatically via EIP-6963.
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              poolStore.closeWalletPicker();
+            }}
+            aria-label="Close"
+            className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <X className="h-[1.125rem] w-[1.125rem]" />
+          </button>
+        </div>
+        <div className="mt-5 space-y-3">
           {wallets.length === 0 ? (
-            <p className="rounded-md border border-border bg-muted/40 p-3 text-center text-sm text-muted-foreground">
-              No QRL wallets detected. Install the QRL Web3 Wallet extension, or
-              use MyQRLWallet on mobile or desktop.
+            <p className="rounded-2xl bg-accent p-4 text-[0.9375rem] leading-relaxed">
+              Install a QRL browser extension, or use MyQRLWallet on your phone
+              or computer.
             </p>
           ) : (
             wallets.map((w) => {
@@ -64,38 +82,41 @@ export const WalletPickerModal = observer(() => {
               const relayLabel =
                 w.kind === "myqrlwallet" ? w.secondaryLabel : null;
               return (
-                <div key={w.uuid} className="space-y-1">
+                <div
+                  key={w.uuid}
+                  className="overflow-hidden rounded-2xl border border-border"
+                >
                   <button
+                    type="button"
                     onClick={() => void poolStore.connectWallet(w.uuid)}
-                    className="cursor-pointer flex w-full items-center gap-3 rounded-md border border-border bg-muted/30 px-3 py-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/10"
+                    className="flex w-full cursor-pointer items-center gap-4 p-4 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
                     {w.icon ? (
                       <img
                         src={w.icon}
                         alt=""
-                        className="h-8 w-8 shrink-0 rounded-md"
+                        className="h-11 w-11 shrink-0 rounded-xl"
                       />
                     ) : (
-                      <span className="h-8 w-8 shrink-0 rounded-md bg-muted" />
+                      <span className="h-11 w-11 shrink-0 rounded-xl bg-muted" />
                     )}
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-medium">{w.name}</span>
-                      {w.kind === "myqrlwallet" ? (
-                        <span className="truncate text-xs text-muted-foreground">
-                          {w.primaryLabel}
-                        </span>
-                      ) : (
-                        <span className="font-data truncate text-xs text-identity-accent">
-                          {w.rdns}
-                        </span>
-                      )}
+                      <span className="truncate font-semibold">{w.name}</span>
+                      <span className="truncate text-sm text-muted-foreground">
+                        {w.kind === "myqrlwallet" ? w.primaryLabel : w.rdns}
+                      </span>
                     </span>
+                    <ChevronRight
+                      aria-hidden
+                      className="h-5 w-5 shrink-0 text-muted-foreground"
+                    />
                   </button>
                   {relayUuid && relayLabel ? (
                     <button
+                      type="button"
                       onClick={() => void poolStore.connectWallet(relayUuid)}
                       aria-label={`${relayLabel} to connect ${w.name}`}
-                      className="cursor-pointer rounded-sm pl-11 text-left text-xs text-primary underline underline-offset-4 hover:text-primary/80"
+                      className="flex min-h-12 w-full cursor-pointer items-center border-t border-border px-4 text-left text-[0.9375rem] font-medium text-primary transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     >
                       {relayLabel}
                     </button>
@@ -104,8 +125,8 @@ export const WalletPickerModal = observer(() => {
               );
             })
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 });

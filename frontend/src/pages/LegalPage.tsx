@@ -1,16 +1,23 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/UI/Card";
+import type { ReactNode } from "react";
+import { PageHead } from "@/components/PageHead";
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-x-12 gap-y-3 border-t border-border py-8 lg:grid-cols-[18rem_1fr]">
+      <h2 className="text-lg font-semibold leading-snug">{title}</h2>
+      <div className="max-w-[44rem] space-y-4 leading-relaxed text-muted-foreground">
+        {children}
+      </div>
+    </section>
+  );
+}
 
 export function LegalPage() {
   return (
-    <div className="page-enter mx-auto max-w-3xl space-y-4 py-6">
-      <h1 className="text-2xl font-bold">Project status and legal notice</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">
-            Native QRL redesign in development
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+    <div className="pb-20">
+      <PageHead title="Project status and legal notice" />
+      <div className="shell pt-4">
+        <Section title="Native QRL redesign in development">
           <p>
             This interface is being qualified against a fresh local QRL network.
             A configured contract address and successful local tests do not
@@ -25,15 +32,8 @@ export function LegalPage() {
             the position owner. The operator earns a contract-enforced 10% fee
             on eligible net consensus gains realized for payout.
           </p>
-        </CardContent>
-      </Card>
-      <Card className="border-l-2 border-l-identity-accent">
-        <CardHeader>
-          <CardTitle className="text-lg">
-            Operator control and contract immutability
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+        </Section>
+        <Section title="Operator control and contract immutability">
           <p>
             The active native contract graph has no owner, upgrader, proxy
             admin, pauser, arbitrary fund rescue, balance setter or mutable fee
@@ -50,13 +50,8 @@ export function LegalPage() {
             requires a separate deployment. Existing pool code stays fixed in
             place.
           </p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Risks and limitations</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+        </Section>
+        <Section title="Risks and limitations">
           <p>
             Rewards and principal are not guaranteed. Validator penalties,
             losses, protocol failures, unavailable relayers, incorrect bootstrap
@@ -71,18 +66,13 @@ export function LegalPage() {
             financial regulation is inapplicable. Public operation requires its
             own legal assessment and applicable disclosures.
           </p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Project and source</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+        </Section>
+        <Section title="Project and source">
           <p>
             QuantaPool is developed by DigitalGuards. Project contact:{" "}
             <a
               href="mailto:info@digitalguards.nl"
-              className="text-identity-accent hover:underline"
+              className="font-medium text-primary underline-offset-4 hover:underline"
             >
               info@digitalguards.nl
             </a>
@@ -94,15 +84,15 @@ export function LegalPage() {
               href="https://github.com/DigitalGuards/QuantaPool"
               target="_blank"
               rel="noreferrer"
-              className="text-identity-accent hover:underline"
+              className="font-medium text-primary underline-offset-4 hover:underline"
             >
               DigitalGuards/QuantaPool
             </a>
             . The license includes warranty limitations. This development notice
             does not replace deployment-specific operator information or terms.
           </p>
-        </CardContent>
-      </Card>
+        </Section>
+      </div>
     </div>
   );
 }

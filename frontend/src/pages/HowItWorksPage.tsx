@@ -1,111 +1,255 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/UI/Card";
+import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { PageHead } from "@/components/PageHead";
+import {
+  PoolingScene,
+  QueueScene,
+  RewardsScene,
+  ValidatorScene,
+} from "@/components/scenes/Scenes";
+import { cn } from "@/utils/cn";
 
-const sections = [
-  [
-    "1. Deposit native QRL",
-    "Your wallet sends QRL directly to the pool contract. The deposit stays pending and refundable until a later authenticated checkpoint admits it. A new position receives no earnings or losses from before admission. No transferable staking receipt exists.",
-  ],
-  [
-    "2. Fund native validators",
-    "QRL validators use 40,000 QRL. The validator bootstrapper first supplies its own 2,000 QRL. The immutable gate authenticates the canonical pool withdrawal recipient and publishes a valid signed exit before admitting that capital and releasing the remaining 38,000 QRL atomically. The pool retains a liquidity buffer. Unfinished bootstrap capital can remain locked under the native protocol.",
-  ],
-  [
-    "3. Account for earnings and losses",
-    "Complete finalized portfolio proofs connect validator balances, deposits, withdrawals and the pool execution account. Internal, non-transferable accounting shares spread changes across positions without iterating over users. Principal and unreserved earnings bear losses. Cash gifts and outside validator top-ups are fee-exempt.",
-  ],
-  [
-    "4. Request rewards or withdraw",
-    "Request a QRL amount or the full position. Reward requests draw from earnings above remaining contributed principal basis. All requests enter one deterministic FIFO queue and settle after a future authenticated cutoff. Available cash is reserved first. A request which needs more liquidity waits for validator returns and stays exposed to rewards and losses until reservation.",
-  ],
-  [
-    "5. Claim QRL and pay the earned fee",
-    "Once cash is reserved, claim it directly to the wallet which owns the position. The immutable fee is 10% of eligible net consensus gains at reservation, with prior losses, fee-exempt contributions and fractional fee carry accounted for. Principal is excluded. Only earned fee reserves can be paid to the fixed operator recipient.",
-  ],
-  [
-    "6. Independent exits and recovery",
-    "Each pool admits at most 64 validators over its lifetime. An immutable operator address authorizes new validator preparations. Signed validator exits are stored publicly before pooled top-up funding. An independent relayer can submit them when the unmodified protocol permits. Anyone holding a public signature can also force an eligible early exit, reducing validation uptime. Each replacement validator uses another lifetime admission. This public-exit policy remains subject to review before launch. Eligibility, inclusion and validator withdrawal timing still apply. If finality verification or complete pool accounting exceeds its immutable deadline, anyone can trigger recovery: pending deposit refunds and reserved claims remain payable, and frozen positions receive their share of available and later returned cash without new fees.",
-  ],
-] as const;
+function Details({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="fold border-t border-border last:border-b">
+      <summary className="flex min-h-14 items-center justify-between gap-4 py-3 font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">
+        {title}
+        <ChevronDown
+          aria-hidden
+          className="fold-mark h-5 w-5 shrink-0 text-muted-foreground transition-transform"
+        />
+      </summary>
+      <div className="space-y-4 pb-6 leading-relaxed text-muted-foreground">
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function Chapter({
+  title,
+  text,
+  scene,
+  tint,
+  flip = false,
+  children,
+}: {
+  title: string;
+  text: readonly string[];
+  scene: ReactNode;
+  tint: string;
+  flip?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section className="grid items-start gap-x-16 gap-y-7 lg:grid-cols-2">
+      <div
+        className={cn(
+          "overflow-hidden rounded-[28px] pt-6",
+          flip && "lg:order-2",
+        )}
+        style={{ background: tint }}
+      >
+        {scene}
+      </div>
+      <div>
+        <h2 className="text-[1.625rem] font-semibold leading-tight sm:text-[1.875rem]">
+          {title}
+        </h2>
+        {text.map((paragraph) => (
+          <p
+            key={paragraph}
+            className="mt-3 text-[1.0625rem] leading-relaxed text-muted-foreground"
+          >
+            {paragraph}
+          </p>
+        ))}
+        <div className="mt-6">{children}</div>
+      </div>
+    </section>
+  );
+}
 
 export function HowItWorksPage() {
   return (
-    <div className="page-enter mx-auto max-w-3xl space-y-4 py-6">
-      <h1 className="text-2xl font-bold">How native pooled staking works</h1>
-      <p className="text-muted-foreground">
-        Your position is recorded inside immutable contracts. You deposit and
-        receive native QRL.
-      </p>
-      {sections.map(([title, text]) => (
-        <Card key={title}>
-          <CardHeader>
-            <CardTitle className="text-lg">{title}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {text}
+    <div className="pb-24">
+      <PageHead
+        title="How the pool works"
+        text="You put in Quanta and you get Quanta back. The short version comes first, and the exact rules are one tap away."
+      />
+      <div className="shell space-y-20 pt-16 sm:space-y-24">
+        <Chapter
+          title="Your deposit joins the pool"
+          text={[
+            "Your wallet sends Quanta straight to the pool contract. It waits for the next checkpoint, and until then you can take it back in full.",
+            "From that checkpoint on it earns. You share in nothing that happened before it.",
+          ]}
+          scene={<PoolingScene className="w-full" />}
+          tint="var(--tint-blue)"
+        >
+          <Details title="The exact rules for deposits">
+            <p>
+              A deposit stays pending and refundable until a later authenticated
+              checkpoint admits it. Refunds pause while a checkpoint is being
+              processed.
             </p>
-          </CardContent>
-        </Card>
-      ))}
-      <Card className="border-l-2 border-l-identity-accent">
-        <CardHeader>
-          <CardTitle className="text-lg">Immutable by construction</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-          <p>
-            The native contract graph has no owner, upgrader, proxy admin,
-            pauser, arbitrary fund rescue, balance setter or mutable fee role.
-            Critical contract references and the fee recipient are fixed at
-            deployment. The operator cannot replace the pool implementation,
-            change the fee percentage or redirect validator withdrawals to a
-            different recipient.
-          </p>
-          <p>
-            Validator operation is still an operator responsibility. Validator
-            signing can affect performance, losses and execution-tip routing,
-            but consensus withdrawals are bound to the pool contract. A future
-            QuantaPool version requires a separate deployment. Existing deployed
-            code does not become a new version automatically.
-          </p>
-        </CardContent>
-      </Card>
-      <Card className="border-l-2 border-l-secondary">
-        <CardHeader>
-          <CardTitle className="text-lg">
-            Trust and availability limits
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-          <p>
-            The finality verifier starts from an independently reviewed
-            bootstrap checkpoint and the intended network's signing domain. It
-            checks committee signatures and state proofs within fixed fork and
-            recovery-window rules. Committee security, bootstrap correctness and
-            timely proof submission remain assumptions. RPC data alone is not
-            contract authentication.
-          </p>
-          <p>
-            The validator signing key controls consensus participation and
-            execution-tip routing. Withdrawal credentials bind native consensus
-            withdrawals to the pool, but receipt of every execution tip cannot
-            be guaranteed. There is no promise covering tips routed elsewhere.
-          </p>
-          <p>
-            Permissionless execution still needs someone to provide valid
-            proofs, process batches and relay exits. Operator disappearance can
-            delay progress. Permanent recovery distributes cash as it becomes
-            available; it cannot guarantee validator liveness, a recovery date
-            or principal repayment.
-          </p>
-          <p>
-            The pool has no owner balance setter, arbitrary asset rescue,
-            beneficiary override, upgrade authority or discretionary payout
-            selector. It has no lending, leverage, rehypothecation or
-            operator-selected investment strategy. These technical constraints
-            do not establish a regulatory classification or legal approval.
-          </p>
-        </CardContent>
-      </Card>
+            <p>
+              Your position is recorded inside the contract, on the wallet you
+              deposit from. There is no receipt token, and it cannot be moved to
+              another wallet.
+            </p>
+          </Details>
+        </Chapter>
+
+        <Chapter
+          flip
+          title="The pool starts validators"
+          text={[
+            "A QRL validator takes 40,000 Quanta. The operator brings the first 2,000 and the pool adds 38,000. The pool also keeps 5% of everything as cash for withdrawals, so the first validator needs a little over 40,000 in deposits.",
+          ]}
+          scene={<ValidatorScene className="w-full" />}
+          tint="var(--tint-orange)"
+        >
+          <Details title="What is checked before the pool pays">
+            <p>
+              The contract first proves that the validator pays out to the pool
+              and nowhere else, and it publishes a signed exit for it. Only then
+              does it count the operator's 2,000 and release the 38,000, in one
+              step.
+            </p>
+            <p>
+              A validator the operator never finishes can leave its own 2,000
+              locked. That is outside the pool.
+            </p>
+          </Details>
+          <Details title="How many validators there can be">
+            <p>
+              One pool admits at most 64 validators over its whole life. A
+              replacement counts as a new one. Only the operator address fixed
+              at launch can prepare a validator.
+            </p>
+          </Details>
+        </Chapter>
+
+        <Chapter
+          title="Rewards and losses are shared"
+          text={[
+            "At each checkpoint the pool proves what its validators hold and spreads the change over everyone, by stake.",
+            "Losses work the same way. They can reduce your rewards and your deposit.",
+          ]}
+          scene={<RewardsScene className="w-full" />}
+          tint="var(--tint-violet)"
+        >
+          <Details title="How the books are kept">
+            <p>
+              Finalized proofs cover validator balances, deposits, withdrawals
+              and the pool's own account. Internal shares, which cannot be
+              transferred, spread changes over all positions at once.
+            </p>
+          </Details>
+          <Details title="How the 10% fee is worked out">
+            <p>
+              The fee is 10% of net consensus rewards, taken when a payout is
+              set aside. Your deposit is never charged. Earlier losses are made
+              up first, and gifts or outside top-ups carry no fee.
+            </p>
+            <p>
+              The percentage and the address that receives it are fixed at
+              launch. Only fees that were earned can be paid to it.
+            </p>
+          </Details>
+        </Chapter>
+
+        <Chapter
+          flip
+          title="You take it out in turn"
+          text={[
+            "Ask for an amount, only your rewards, or everything. Requests are paid in order from the cash in the pool.",
+            "When the cash runs out, a validator has to stop first. The network sets how long that takes, so nobody can give you a date.",
+          ]}
+          scene={<QueueScene className="w-full px-4 pb-6" />}
+          tint="var(--tint-teal)"
+        >
+          <Details title="The exact rules for withdrawals">
+            <p>
+              Withdrawals and reward requests share one line, first come first
+              served. They are settled at a later checkpoint. A request that has
+              to wait keeps earning, and can lose value, until its cash is set
+              aside.
+            </p>
+            <p>
+              Rewards are what you hold above the amount you put in. Once cash
+              is set aside, only the wallet that owns the position can claim it.
+            </p>
+          </Details>
+        </Chapter>
+
+        <section aria-labelledby="stop-title">
+          <div className="max-w-3xl">
+            <h2
+              id="stop-title"
+              className="text-[1.625rem] font-semibold leading-tight sm:text-[1.875rem]"
+            >
+              If the operator disappears
+            </h2>
+            <p className="mt-3 text-[1.0625rem] leading-relaxed text-muted-foreground">
+              Every validator has a signed exit on public record before the pool
+              pays for it, so anyone can stop it. If the pool misses its
+              accounting deadline, anyone can close it. Refunds and claims are
+              still paid, and everyone gets their share of the rest as it comes
+              back.
+            </p>
+            <div className="mt-6">
+              <Details title="Stopping a validator from outside">
+                <p>
+                  Anyone holding the public signature can send the exit once the
+                  network allows it. That also means someone can stop a
+                  validator early, which costs the pool some earning time. This
+                  rule is still under review before launch.
+                </p>
+              </Details>
+              <Details title="Closing the pool for good">
+                <p>
+                  If finality checks or the pool's accounting miss their fixed
+                  deadline, anyone can start closing. Positions are fixed at
+                  that moment and get their share of the cash that is there and
+                  of what validators return later. No new fees are taken.
+                  Staking never restarts in that pool.
+                </p>
+              </Details>
+              <Details title="What still depends on people">
+                <p>
+                  The operator runs the validators. That affects rewards,
+                  penalties and where transaction tips go, and nobody can
+                  guarantee that every tip reaches the pool.
+                </p>
+                <p>
+                  Someone also has to send in proofs, process checkpoints and
+                  pass on exits. Anyone may do it. If nobody does, everything
+                  takes longer. Closing cannot promise a date or a full
+                  repayment.
+                </p>
+              </Details>
+              <Details title="What the proofs rest on">
+                <p>
+                  The contract checks finality itself, starting from one
+                  reviewed checkpoint that is set at launch. It verifies
+                  committee signatures and state proofs under fixed rules. This
+                  relies on that first checkpoint being right, on an honest
+                  committee, and on proofs arriving in time.
+                </p>
+              </Details>
+              <Details title="Can the contracts change?">
+                <p>
+                  No. The logic, the fee and the address validators pay out to
+                  are fixed at launch. A new version would be a separate pool,
+                  and you would choose yourself whether to move.
+                </p>
+              </Details>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

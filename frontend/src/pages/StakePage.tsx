@@ -1,260 +1,151 @@
-import { useState } from "react";
 import { observer } from "mobx-react-lite";
 import { Link } from "react-router";
-import { ArrowDownToLine } from "lucide-react";
-import { Button } from "@/components/UI/Button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/UI/Card";
-import { AmountInput } from "@/components/AmountInput";
 import { ActivityCard } from "@/components/ActivityCard";
-import { StatsBar } from "@/components/StatsBar";
+import { BeforeYouStake } from "@/components/BeforeYouStake";
+import { PoolBar } from "@/components/PoolNow";
+import { PositionPanel } from "@/components/PositionPanel";
+import { StakeCard } from "@/components/StakeCard";
+import { Steps } from "@/components/Steps";
+import { Vessel } from "@/components/Vessel";
+import { Button } from "@/components/UI/Button";
+import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
-import { formatAmount, parseUnits } from "@/utils/format";
+import { formatAmount } from "@/utils/format";
+import {
+  holdsSomething,
+  missingForValidator,
+  validatorProgress,
+} from "@/utils/poolView";
+
+/** Without pool numbers the droplet is a picture, at a pleasant height. */
+const PICTURE_LEVEL = 0.62;
+
+const NextValidator = observer(({ drops }: { drops: boolean }) => {
+  const { poolStore } = useStore();
+  const pool = poolStore.pool?.recovering ? null : poolStore.pool;
+  const missing = pool ? missingForValidator(pool) : null;
+  const level = pool ? validatorProgress(pool) : PICTURE_LEVEL;
+  return (
+    <figure className="mx-auto w-full max-w-[25rem]">
+      <Vessel
+        level={level}
+        drops={drops}
+        label={
+          pool
+            ? `The pool is ${Math.floor(level * 100).toString()}% of the way to its next validator`
+            : "A droplet filling up"
+        }
+      />
+      <figcaption className="mt-1 text-center">
+        {pool && missing !== null ? (
+          <>
+            <span className="font-display text-lg font-semibold">
+              {missing > 0n ? (
+                <>
+                  <span className="font-numeric">
+                    {formatAmount(missing, 18, 0)}
+                  </span>{" "}
+                  {NATIVE_UNIT} to the next validator
+                </>
+              ) : (
+                "Enough for the next validator"
+              )}
+            </span>
+            <span className="font-numeric mt-0.5 block text-muted-foreground">
+              {formatAmount(pool.freeCash + pool.pendingTotal, 18, 0)} ready in
+              the pool
+            </span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">
+            Every deposit helps fill the next validator.
+          </span>
+        )}
+      </figcaption>
+    </figure>
+  );
+});
 
 export const StakePage = observer(() => {
   const { poolStore } = useStore();
-  const [amount, setAmount] = useState("");
-  const account = poolStore.account,
-    pool = poolStore.pool;
-  let parsed: bigint | null = null;
-  try {
-    if (amount) parsed = parseUnits(amount);
-  } catch {
-    /* Validation below. */
-  }
-  const error =
-    amount && (parsed === null || parsed === 0n)
-      ? "Enter a positive QRL amount"
-      : parsed !== null && pool && parsed < pool.minDeposit
-        ? `Minimum deposit: ${formatAmount(pool.minDeposit)} QRL`
-        : parsed !== null &&
-            poolStore.stakeableBalance !== null &&
-            parsed > poolStore.stakeableBalance
-          ? "Leave enough QRL in your wallet for transaction fees"
-          : null;
-  const ready =
-    !!account &&
-    poolStore.normalOpen &&
-    parsed !== null &&
-    parsed > 0n &&
-    !error;
-  const rows = account
-    ? pool?.recovering
-      ? ([
-          ["Currently recoverable", account.recoveryClaimable],
-          ["Recovery paid to you", account.recoveryClaimed],
-          ["Reserved claimable QRL", account.claimable],
-          ["Pending deposit", account.pending],
-          ["Frozen checkpoint value", account.qrlValue],
-          ["Frozen principal basis", account.principalBasis],
-        ] as const)
-      : ([
-          ["Staked value", account.qrlValue],
-          ["Remaining principal basis", account.principalBasis],
-          ["Unreserved earnings", account.rewards],
-          ["Claimable QRL", account.claimable],
-          ["Pending deposit", account.pending],
-          ["Principal below basis", account.loss],
-        ] as const)
-    : [];
+  const account = poolStore.account;
+  const closing = !!poolStore.pool?.recovering;
+  const showPosition = !!account && holdsSomething(account);
   return (
-    <div className="page-enter space-y-8 py-8">
-      <section className="mx-auto max-w-2xl text-center">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-          Native QRL pooled staking
-        </p>
-        <h1 className="text-3xl font-bold leading-tight sm:text-4xl">
-          Your QRL. A shared validator pool.
-        </h1>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Deposit native QRL directly into the pool. Your position, rewards and
-          withdrawals are accounted for on chain, with native QRL returned to
-          your wallet.
-        </p>
-      </section>
-      <section className="mx-auto grid max-w-3xl gap-4 md:grid-cols-2">
-        <Card className="surface-ember">
-          <CardHeader>
-            <CardTitle className="text-xl">Deposit QRL</CardTitle>
-            <CardDescription>
-              New deposits wait for a future authenticated checkpoint before
-              joining the pool.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-xs text-muted-foreground">
-              Wallet balance:{" "}
-              <span className="font-numeric">
-                {account
-                  ? `${formatAmount(account.qrlBalance)} QRL`
-                  : "Connect your wallet"}
-              </span>
-            </p>
-            <AmountInput
-              value={amount}
-              onChange={setAmount}
-              balance={poolStore.stakeableBalance}
-              symbol="QRL"
-              disabled={!poolStore.normalOpen}
-            />
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              A fixed 10% fee applies only to eligible net consensus gains when
-              cash is reserved for your payout. Principal and fee-exempt gifts
-              are excluded.
-            </p>
-            {pool?.poolStatus === 2n && !pool.recovering && (
-              <p className="rounded-md border border-secondary/40 p-3 text-sm">
-                The accounting deadline has expired. Cash recovery is available
-                on the withdrawals page. Pending deposit refunds and reserved
-                claims remain available.
-              </p>
-            )}
-            {pool?.poolStatus === 1n && (
-              <p className="rounded-md border border-secondary/40 p-3 text-sm">
-                Verification needs to catch up before new staking requests can
-                proceed.
-              </p>
-            )}
-            {pool?.recovering && (
-              <p className="text-sm text-secondary">
-                The pool is in permanent recovery. Existing claims and
-                pending-deposit refunds remain available.
-              </p>
-            )}
-            {pool?.stage !== undefined &&
-              pool.stage !== 0n &&
-              !pool.recovering && (
-                <p className="text-sm text-secondary">
-                  The pool is processing a checkpoint. New actions resume after
-                  its bounded batches finish.
+    <div className="space-y-20 pb-24 sm:space-y-28">
+      <div className="hero">
+        <div className="shell page-enter grid gap-x-16 gap-y-10 pb-20 pt-8 [grid-template-columns:minmax(0,1fr)] sm:pt-10 lg:[grid-template-columns:minmax(0,34rem)_minmax(0,1fr)] lg:pb-24">
+          <div className={showPosition ? "" : "self-center"}>
+            {closing ? (
+              <div className="py-4">
+                <h1 className="text-[2.125rem] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[2.75rem]">
+                  This pool is closing
+                </h1>
+                <p className="mt-4 max-w-[31rem] text-[1.0625rem] leading-relaxed text-muted-foreground">
+                  It takes no new deposits. Everyone who staked here gets their
+                  share of the cash as it comes back from the validators.
                 </p>
-              )}
-            {account ? (
-              <Button
-                className="w-full"
-                size="lg"
-                disabled={!ready}
-                onClick={() => {
-                  if (ready)
-                    void poolStore.stake(amount).then((ok) => {
-                      if (ok) setAmount("");
-                    });
-                }}
-              >
-                <ArrowDownToLine className="h-4 w-4" />
-                Deposit QRL
-              </Button>
+                <Button asChild size="lg" className="mt-7">
+                  <Link to="/withdrawals">Collect what is yours</Link>
+                </Button>
+              </div>
+            ) : account ? (
+              <h1 className="mb-5 text-[1.75rem] font-semibold leading-tight sm:text-[2rem]">
+                {showPosition ? "Add to your stake" : "Make your first deposit"}
+              </h1>
             ) : (
-              <Button
-                className="w-full"
-                size="lg"
-                disabled={
-                  !poolStore.network.configured || poolStore.isConnecting
-                }
-                onClick={() => {
-                  poolStore.connect();
-                }}
-              >
-                Connect wallet to deposit
-              </Button>
+              <div className="mb-7">
+                <h1 className="text-[2.375rem] font-semibold leading-[1.08] tracking-[-0.032em] sm:text-[3.125rem]">
+                  Stake any amount. Share a validator.
+                </h1>
+                <p className="mt-4 max-w-[31rem] text-[1.0625rem] leading-relaxed text-muted-foreground">
+                  A QRL validator takes 40,000 Quanta and a computer that never
+                  sleeps. Put yours together with others, and let the pool run
+                  it.
+                </p>
+              </div>
             )}
-          </CardContent>
-        </Card>
-        <Card className="border-l-2 border-l-identity-accent">
-          <CardHeader>
-            <CardTitle className="text-xl">
-              {pool?.recovering ? "Your recovery" : "Your position"}
-            </CardTitle>
-            <CardDescription>
-              {pool?.recovering
-                ? "Recoverable cash updates as native QRL reaches the pool."
-                : "Values follow the last applied checkpoint."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {account ? (
-              <dl className="space-y-3">
-                {rows.map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm"
-                  >
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="font-numeric break-all font-medium">
-                      {formatAmount(value)} QRL
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+            {!closing && <StakeCard />}
+            <p className="mt-4 px-1 text-sm text-muted-foreground">
+              Runs on the {poolStore.network.name}. Test Quanta has no value.
+            </p>
+          </div>
+          <div
+            className={
+              showPosition ? (closing ? "" : "lg:pt-[3.75rem]") : "self-center"
+            }
+          >
+            {showPosition ? (
+              <PositionPanel />
             ) : (
-              <p className="text-sm text-muted-foreground">
-                Connect your wallet to see your principal, earnings and
-                claimable QRL.
-              </p>
+              <NextValidator drops={!closing} />
             )}
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {pool?.recovering
-                ? "Frozen checkpoint value and principal basis are historical references that remain unchanged after recovery payments. Your frozen position determines your portion of later returned cash."
-                : "Unreserved earnings and principal remain exposed to validator losses. A withdrawal request stays exposed until native cash is reserved. Principal basis is an accounting reference, and your payout can be lower than it."}
-            </p>
-            <Link
-              to="/withdrawals"
-              className="inline-flex text-sm font-medium text-identity-accent hover:underline"
-            >
-              Manage withdrawals and rewards →
-            </Link>
-          </CardContent>
-        </Card>
-      </section>
-      <section className="mx-auto max-w-3xl">
-        <Card className="border-l-2 border-l-identity-accent">
-          <CardHeader>
-            <CardTitle className="text-lg">Before you stake</CardTitle>
-            <CardDescription>
-              Returns are variable and can be negative after validator penalties
-              or losses.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-            <p>
-              Your position stays with the wallet you deposit from and cannot be
-              moved to another wallet. Payouts go to that wallet. Withdrawals
-              wait in a queue and can depend on validator exits. The operator
-              runs the validators, so their performance and execution-tip
-              routing affect returns.{" "}
-              <Link
-                to="/how-it-works"
-                className="text-identity-accent hover:underline"
-              >
-                How the pool works
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
-      </section>
-      <section className="mx-auto max-w-3xl">
-        <StatsBar />
-      </section>
-      <section className="mx-auto max-w-3xl">
-        <ActivityCard />
-      </section>
-      <section className="mx-auto max-w-3xl rounded-lg border p-5 text-sm leading-relaxed text-muted-foreground">
-        Validator funding uses QRL's native 40,000 QRL size. Withdrawals use
-        available pool cash in queue order, with validator exits where needed.
-        Timing depends on protocol eligibility, finality and liquidity.{" "}
-        <Link
-          to="/how-it-works"
-          className="text-identity-accent hover:underline"
-        >
-          Read the process and trust assumptions.
-        </Link>
-      </section>
+          </div>
+        </div>
+      </div>
+
+      {poolStore.pool && !poolStore.pool.recovering && (
+        <section aria-labelledby="now-title" className="shell">
+          <h2
+            id="now-title"
+            className="text-[1.875rem] font-semibold leading-tight sm:text-[2.25rem]"
+          >
+            The pool right now
+          </h2>
+          <div className="mt-8 grid items-center gap-x-16 gap-y-10 lg:grid-cols-[1fr_17rem]">
+            <PoolBar className={showPosition ? "" : "lg:col-span-2"} />
+            {showPosition && <NextValidator drops={false} />}
+          </div>
+        </section>
+      )}
+
+      {account && (
+        <div className="shell">
+          <ActivityCard />
+        </div>
+      )}
+      <Steps />
+      <BeforeYouStake />
     </div>
   );
 });

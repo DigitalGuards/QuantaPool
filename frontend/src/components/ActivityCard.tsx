@@ -6,58 +6,45 @@ import {
   ExternalLink,
   Undo2,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/UI/Card";
 import { useStore } from "@/stores/store";
 import type { ActivityType } from "@/stores/poolStore";
-import {
-  getExplorerAddressUrl,
-  getExplorerTxUrl,
-  NATIVE_UNIT,
-} from "@/config/networks";
-import { formatAmount } from "@/utils/format";
+import { getExplorerAddressUrl, getExplorerTxUrl } from "@/config/networks";
+import { Quanta } from "@/components/Quanta";
 
 const ACTIVITY_META: Record<
   ActivityType,
   {
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    color: string;
   }
 > = {
   deposit: {
-    label: "Deposit queued",
+    label: "Deposit made",
     icon: ArrowDownToLine,
-    color: "text-success",
   },
   request: {
     label: "Withdrawal requested",
     icon: Clock,
-    color: "text-secondary",
   },
   claim: {
-    label: "QRL claimed",
+    label: "Paid to your wallet",
     icon: ArrowUpFromLine,
-    color: "text-identity-accent",
   },
   admitted: {
-    label: "Deposit admitted",
+    label: "Deposit started earning",
     icon: ArrowDownToLine,
-    color: "text-success",
   },
   recovery: {
-    label: "Recovery cash claimed",
+    label: "Closing payout collected",
     icon: ArrowUpFromLine,
-    color: "text-identity-accent",
   },
   cancel: {
     label: "Request cancelled",
     icon: Undo2,
-    color: "text-muted-foreground",
   },
   completed: {
-    label: "Request completed with no payout",
+    label: "Request finished without a payout",
     icon: Clock,
-    color: "text-muted-foreground",
   },
 };
 
@@ -72,82 +59,88 @@ export const ActivityCard = observer(() => {
   const rows = poolStore.activity.slice(0, MAX_ROWS);
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base">Your staking activity</CardTitle>
-          {poolStore.network.explorer && (
-            <a
-              href={getExplorerAddressUrl(account.address)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-identity-accent hover:underline"
-            >
-              View on explorer <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {rows.length === 0 ? (
-          <p className="py-3 text-center text-sm text-muted-foreground">
-            {poolStore.activityError
-              ? "Activity history is unavailable from this RPC. Position and claim data are read separately."
-              : "No staking activity yet for this address."}
-          </p>
-        ) : (
-          <ul className="divide-y divide-border/60">
-            {rows.map((item) => {
-              const meta = ACTIVITY_META[item.type];
-              const Icon = meta.icon;
-              return (
-                <li
-                  key={`${item.txHash}-${item.type}-${item.blockNumber.toString()}`}
-                  className="flex items-center gap-3 py-2.5 text-sm"
-                >
-                  <Icon className={`h-4 w-4 shrink-0 ${meta.color}`} />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{meta.label}</p>
-                    {item.type === "completed" && (
-                      <p className="text-xs text-muted-foreground">
-                        Your position retains its rights to later returns and
-                        recovery cash.
-                      </p>
-                    )}
-                    <p className="font-numeric text-xs text-muted-foreground">
-                      Block {item.blockNumber.toString()}
+    <section aria-labelledby="activity-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2
+          id="activity-title"
+          className="text-[1.5rem] font-semibold leading-tight"
+        >
+          Your activity
+        </h2>
+        {poolStore.network.explorer && (
+          <a
+            href={getExplorerAddressUrl(account.address)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-[0.9375rem] font-medium text-primary hover:underline"
+          >
+            Your wallet on the explorer
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-muted-foreground">
+          {poolStore.activityError
+            ? "The network did not return your history. Your stake and claims above are read separately."
+            : "Nothing yet. Your deposits and payouts will be listed here."}
+        </p>
+      ) : (
+        <ul className="mt-4 divide-y divide-border border-y border-border">
+          {rows.map((item) => {
+            const meta = ACTIVITY_META[item.type];
+            const Icon = meta.icon;
+            return (
+              <li
+                key={`${item.txHash}-${item.type}-${item.blockNumber.toString()}`}
+                className="flex items-center gap-4 py-4"
+              >
+                <Icon
+                  className="h-5 w-5 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{meta.label}</p>
+                  {item.type === "completed" && (
+                    <p className="text-sm text-muted-foreground">
+                      Your position keeps its rights to later returns and
+                      closing payouts.
                     </p>
-                  </div>
-                  <div className="text-right">
-                    {item.qrlAmount !== null && (
-                      <p className="font-numeric font-medium">
-                        {formatAmount(item.qrlAmount)} {NATIVE_UNIT}
-                      </p>
-                    )}
-                  </div>
-                  {item.txHash && poolStore.network.explorer && (
-                    <a
-                      href={getExplorerTxUrl(item.txHash)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="shrink-0 text-muted-foreground hover:text-identity-accent"
-                      aria-label="View transaction on explorer"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                    </a>
                   )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {poolStore.activity.length > MAX_ROWS && (
-          <p className="pt-2 text-center text-xs text-muted-foreground">
-            Showing the latest {MAX_ROWS} of {poolStore.activity.length}.
-            Earlier activity remains in the chain transaction history.
-          </p>
-        )}
-      </CardContent>
-    </Card>
+                  <p className="text-sm text-muted-foreground">
+                    Block{" "}
+                    <span className="font-numeric">
+                      {item.blockNumber.toLocaleString("en-US")}
+                    </span>
+                  </p>
+                </div>
+                {item.qrlAmount !== null && (
+                  <span className="text-right font-medium">
+                    <Quanta value={item.qrlAmount} />
+                  </span>
+                )}
+                {item.txHash && poolStore.network.explorer && (
+                  <a
+                    href={getExplorerTxUrl(item.txHash)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="-mr-2 grid h-11 w-9 shrink-0 place-items-center text-muted-foreground hover:text-primary"
+                    aria-label="View transaction on explorer"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {poolStore.activity.length > MAX_ROWS && (
+        <p className="pt-3 text-sm text-muted-foreground">
+          The latest {MAX_ROWS} of {poolStore.activity.length}. Older activity
+          is on the explorer.
+        </p>
+      )}
+    </section>
   );
 });

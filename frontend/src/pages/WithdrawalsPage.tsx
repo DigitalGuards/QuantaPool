@@ -1,48 +1,95 @@
 import { useState } from "react";
 import { observer } from "mobx-react-lite";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/UI/Button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/UI/Card";
 import { Input } from "@/components/UI/Input";
 import { AmountInput } from "@/components/AmountInput";
+import { Notice } from "@/components/Notice";
+import { PoolNotices } from "@/components/PoolNotices";
+import { Quanta } from "@/components/Quanta";
+import { Rows } from "@/components/Rows";
+import { QueueScene } from "@/components/scenes/Scenes";
+import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
 import { formatAmount } from "@/utils/format";
 import {
   MAX_NATIVE_REQUEST,
   nativeRequestAmount,
 } from "@/utils/nativePosition";
+import { cn } from "@/utils/cn";
 
-export const WithdrawalsPage = observer(() => {
+type Kind = "principal" | "rewards";
+
+const TITLE = "Withdraw and claim";
+
+/** The three moments of a withdrawal. */
+const Explain = observer(() => {
+  const steps = [
+    [
+      "Ask for an amount",
+      "Your request joins one line that everyone shares. A wallet has one request open at a time.",
+    ],
+    [
+      "Wait for your turn",
+      "The pool pays from its cash first. When that runs out, a validator has to stop, and no date can be given for that. Until your turn, your stake keeps earning and can still lose value.",
+    ],
+    [
+      "Claim it",
+      "When your Quanta is set aside, the 10% fee on rewards is taken and the rest is yours. Send it to your wallet whenever you like.",
+    ],
+  ] as const;
+  return (
+    <section aria-labelledby="explain-title" className="shell">
+      <h2
+        id="explain-title"
+        className="text-[1.5rem] font-semibold leading-tight sm:text-[1.875rem]"
+      >
+        What happens to a request
+      </h2>
+      <ol className="mt-5 divide-y divide-border border-y border-border">
+        {steps.map(([title, text], index) => (
+          <li
+            key={title}
+            className="grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[16rem_1fr]"
+          >
+            <h3 className="font-sans text-base font-semibold tracking-normal">
+              <span className="font-numeric mr-2.5 text-brand">
+                {index + 1}
+              </span>
+              {title}
+            </h3>
+            <p className="leading-relaxed text-muted-foreground">{text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+});
+
+const RequestCard = observer(() => {
   const { poolStore } = useStore();
   const [amount, setAmount] = useState("");
-  const [kind, setKind] = useState<"principal" | "rewards">("principal");
-  const [depositId, setDepositId] = useState("");
-  const account = poolStore.account,
-    pool = poolStore.pool;
+  const [kind, setKind] = useState<Kind>("principal");
+  const account = poolStore.account;
+  if (!account) return null;
   const request = poolStore.withdrawals[0];
   let parsed: bigint | null = null;
   try {
     if (amount) parsed = nativeRequestAmount(amount);
   } catch {
-    /* Show validation below. */
+    /* Said below. */
   }
-  const available = account
-    ? kind === "rewards"
-      ? account.rewards
-      : account.qrlValue
-    : 0n;
-  const error =
-    amount && parsed === null
-      ? "Enter a positive QRL amount"
-      : parsed !== null && parsed > available
-        ? "Amount exceeds the last checkpoint value"
-        : null;
-  const canRequest = poolStore.normalOpen && !!account?.hasPosition && !request;
+  const available = kind === "rewards" ? account.rewards : account.qrlValue;
+  const error = !amount
+    ? null
+    : amount.includes(",")
+      ? "Write the amount without commas, for example 1000 or 0.5"
+      : parsed === null
+        ? "Enter an amount above zero"
+        : parsed > available
+          ? `You have ${formatAmount(available)} ${NATIVE_UNIT} here`
+          : null;
+  const canRequest = poolStore.normalOpen && account.hasPosition && !request;
   const send = async (full: boolean) => {
     const ok =
       kind === "rewards"
@@ -50,269 +97,390 @@ export const WithdrawalsPage = observer(() => {
         : await poolStore.requestUnstake(amount, full);
     if (ok) setAmount("");
   };
+  return (
+    <section
+      aria-labelledby="request-title"
+      className="surface rounded-[24px] p-6 sm:p-8"
+    >
+      <h2 id="request-title" className="text-xl font-semibold">
+        Take Quanta out
+      </h2>
+      <fieldset className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-accent p-1">
+        <legend className="sr-only">What to take out</legend>
+        {(["principal", "rewards"] as const).map((value) => (
+          <label
+            key={value}
+            className={cn(
+              "flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-3 text-center text-[0.9375rem] font-medium focus-within:outline-2 focus-within:outline-ring",
+              kind === value
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <input
+              type="radio"
+              name="request-kind"
+              className="sr-only"
+              checked={kind === value}
+              onChange={() => {
+                setKind(value);
+                setAmount("");
+              }}
+            />
+            {value === "principal" ? "From my stake" : "Only rewards"}
+          </label>
+        ))}
+      </fieldset>
+      <div className="mt-4">
+        <AmountInput
+          id="request-amount"
+          label="You take out"
+          value={amount}
+          onChange={setAmount}
+          balance={available}
+          balanceLabel={kind === "rewards" ? "Rewards" : "Your stake"}
+          disabled={!canRequest}
+          error={error}
+        />
+      </div>
+      <div className="mt-4 space-y-3 empty:hidden">
+        <PoolNotices />
+        {request && (
+          <Notice>
+            You already have a request in line. Cancel it first to ask for
+            something else.
+          </Notice>
+        )}
+        {!account.hasPosition && !request && (
+          <Notice>
+            You have no stake that is earning yet, so there is nothing to take
+            out here.
+          </Notice>
+        )}
+      </div>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <Button
+          size="lg"
+          disabled={!canRequest || parsed === null || !!error}
+          onClick={() => void send(false)}
+        >
+          Request
+        </Button>
+        <Button
+          size="lg"
+          variant="outline"
+          disabled={!canRequest || (kind === "rewards" && available === 0n)}
+          onClick={() => void send(true)}
+        >
+          {kind === "rewards" ? "All my rewards" : "My whole stake"}
+        </Button>
+      </div>
+      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+        The final value is set at a later checkpoint, when your Quanta is set
+        aside. There is no fixed waiting time.
+      </p>
+    </section>
+  );
+});
+
+const ClaimPanel = observer(() => {
+  const { poolStore } = useStore();
+  const account = poolStore.account,
+    pool = poolStore.pool;
+  if (!account) return null;
+  const request = poolStore.withdrawals[0];
+  return (
+    <section
+      aria-labelledby="claim-title"
+      className="surface-panel rounded-[24px] p-6 sm:p-8"
+    >
+      <h2 id="claim-title" className="text-base font-medium text-white/90">
+        Ready to claim
+      </h2>
+      <p className="font-numeric mt-2 break-all text-[2.75rem] font-semibold leading-none tracking-tight">
+        {formatAmount(account.claimable)}
+      </p>
+      <p className="mt-2 text-white/90">{NATIVE_UNIT}</p>
+      <Button
+        className="mt-6 w-full"
+        variant="onPanel"
+        size="lg"
+        disabled={!poolStore.canTransact || account.claimable === 0n}
+        onClick={() => void poolStore.claim()}
+      >
+        {account.claimable > 0n ? "Claim to my wallet" : "Nothing to claim yet"}
+      </Button>
+      {request && (
+        <div className="mt-6 rounded-2xl bg-white/8 p-5">
+          <h3 className="font-sans text-base font-semibold tracking-normal">
+            In line: request {request.id.toString()}
+          </h3>
+          <Rows
+            onPanel
+            className="mt-1"
+            rows={[
+              [
+                request.rewardsOnly ? "Rewards" : "From your stake",
+                request.amount === MAX_NATIVE_REQUEST ? (
+                  "Everything"
+                ) : (
+                  <Quanta value={request.amount} />
+                ),
+              ],
+              [
+                "Asked in block",
+                <span className="font-numeric">
+                  {request.requestBlock.toLocaleString("en-US")}
+                </span>,
+              ],
+              ...(pool && request.id >= pool.queueHead
+                ? ([
+                    [
+                      "Before yours, at most",
+                      <span className="font-numeric">
+                        {(request.id - pool.queueHead).toString()}
+                      </span>,
+                    ],
+                  ] as const)
+                : []),
+            ]}
+          />
+          <p className="mt-2 text-sm leading-relaxed text-white/90">
+            It keeps earning, and can lose value, until it is set aside.
+          </p>
+          <button
+            type="button"
+            disabled={!poolStore.normalOpen}
+            onClick={() => void poolStore.cancelRequest()}
+            className="mt-3 inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4 disabled:cursor-default disabled:no-underline disabled:opacity-60"
+          >
+            Cancel this request
+          </button>
+        </div>
+      )}
+    </section>
+  );
+});
+
+/** Shown only when the pool closes for good, or can be closed. */
+const RecoveryCard = observer(() => {
+  const { poolStore } = useStore();
+  const account = poolStore.account,
+    pool = poolStore.pool;
+  if (!account || !pool) return null;
+  if (pool.recovering)
+    return (
+      <section
+        aria-labelledby="recovery-title"
+        className="surface rounded-[24px] p-6 sm:p-8"
+      >
+        <h2 id="recovery-title" className="text-xl font-semibold">
+          The pool is closing
+        </h2>
+        <p className="mt-2 leading-relaxed text-muted-foreground">
+          Your share was fixed when closing started. You get that share of the
+          cash that is here now and of what validators still return. That can
+          take several payouts. No new fees are taken.
+        </p>
+        <Rows
+          className="mt-4"
+          rows={[
+            [
+              "You can collect now",
+              <Quanta value={account.recoveryClaimable} />,
+            ],
+            ["Paid to you so far", <Quanta value={account.recoveryClaimed} />],
+            ["Last value before closing", <Quanta value={account.qrlValue} />],
+          ]}
+        />
+        <Button
+          className="mt-5 w-full"
+          size="lg"
+          disabled={!poolStore.canTransact || account.recoveryClaimable === 0n}
+          onClick={() => void poolStore.claimRecovery()}
+        >
+          Collect my share
+        </Button>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+          Validators may still have to be stopped, and the network then has its
+          own waiting times. No date or full repayment can be promised.
+        </p>
+      </section>
+    );
+  if (pool.poolStatus !== 2n) return null;
+  return (
+    <section
+      aria-labelledby="recovery-title"
+      className="surface rounded-[24px] p-6 sm:p-8"
+    >
+      <h2 id="recovery-title" className="text-xl font-semibold">
+        This pool can be closed
+      </h2>
+      <p className="mt-2 leading-relaxed text-muted-foreground">
+        The pool missed its accounting deadline, so anyone may close it now.
+        Claims and refunds stay as they are. The rest of the cash, and what
+        validators return later, is then shared by stake.
+      </p>
+      <Notice tone="warning" className="mt-4">
+        Closing cannot be undone. Staking never restarts in this pool.
+      </Notice>
+      <Button
+        className="mt-5 w-full"
+        size="lg"
+        disabled={!poolStore.canTransact}
+        onClick={() => void poolStore.beginRecovery()}
+      >
+        Close the pool for good
+      </Button>
+    </section>
+  );
+});
+
+/** Deposits that have not started can go straight back. */
+const PendingDeposits = observer(() => {
+  const { poolStore } = useStore();
+  const [depositId, setDepositId] = useState("");
+  const account = poolStore.account,
+    pool = poolStore.pool;
+  if (!account || account.pending === 0n) return null;
+  const open = poolStore.canTransact && pool?.stage === 0n;
+  return (
+    <section aria-labelledby="pending-title" className="shell">
+      <h2
+        id="pending-title"
+        className="text-[1.5rem] font-semibold leading-tight sm:text-[1.875rem]"
+      >
+        Deposits that have not started
+      </h2>
+      <p className="mt-2 max-w-2xl text-muted-foreground">
+        <Quanta value={account.pending} /> is waiting for the next checkpoint.
+        Until then you can take it back in full.
+        {!open &&
+          " Taking it back is paused while the pool works through a checkpoint."}
+      </p>
+      <ul className="mt-5 divide-y divide-border border-y border-border">
+        {poolStore.pendingDeposits.map((item) => (
+          <li
+            key={item.id.toString()}
+            className="flex flex-wrap items-center justify-between gap-3 py-4"
+          >
+            <span>
+              <span className="block font-medium">
+                <Quanta value={item.amount} />
+              </span>
+              <span className="text-sm text-muted-foreground">
+                Deposit{" "}
+                <span className="font-numeric">{item.id.toString()}</span>
+              </span>
+            </span>
+            <Button
+              variant="outline"
+              disabled={!open}
+              onClick={() => void poolStore.cancelPending(item.id)}
+            >
+              Take it back
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <details className="fold mt-3">
+        <summary className="inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-primary">
+          A deposit is missing from this list
+          <ChevronDown
+            aria-hidden
+            className="fold-mark h-4 w-4 transition-transform"
+          />
+        </summary>
+        <div className="max-w-xl pb-2 pt-1">
+          <label
+            htmlFor="pending-id"
+            className="block text-[0.9375rem] text-muted-foreground"
+          >
+            Enter its number. You find it as the deposit ID in the transaction
+            you made (event DepositQueued).
+          </label>
+          <div className="mt-3 flex gap-3">
+            <Input
+              id="pending-id"
+              className="min-w-0"
+              inputMode="numeric"
+              value={depositId}
+              onChange={(event) => {
+                setDepositId(event.target.value.replace(/[^0-9]/g, ""));
+              }}
+              placeholder="Deposit number"
+            />
+            <Button
+              variant="outline"
+              className="shrink-0"
+              disabled={!open || !/^\d+$/.test(depositId)}
+              onClick={() => void poolStore.cancelPending(BigInt(depositId))}
+            >
+              Take it back
+            </Button>
+          </div>
+        </div>
+      </details>
+    </section>
+  );
+});
+
+export const WithdrawalsPage = observer(() => {
+  const { poolStore } = useStore();
+  const { account, pool } = poolStore;
   if (!account)
     return (
-      <div className="page-enter mx-auto max-w-md py-16 text-center">
-        <h1 className="text-2xl font-bold">Withdrawals and rewards</h1>
-        <p className="mt-3 text-muted-foreground">
-          Connect the wallet which owns your native position.
-        </p>
-        <Button
-          className="mt-6"
-          disabled={!poolStore.network.configured || poolStore.isConnecting}
-          onClick={() => {
-            poolStore.connect();
-          }}
-        >
-          Connect wallet
-        </Button>
+      <div className="space-y-16 pb-24 sm:space-y-20">
+        <div className="hero">
+          <div className="shell page-enter grid items-center gap-x-16 gap-y-8 pb-16 pt-10 [grid-template-columns:minmax(0,1fr)] sm:pt-14 lg:pb-20 lg:[grid-template-columns:minmax(0,1fr)_minmax(0,1.05fr)]">
+            <div>
+              <h1 className="text-[2.125rem] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[2.75rem]">
+                {TITLE}
+              </h1>
+              <p className="mt-3 max-w-md text-[1.0625rem] leading-relaxed text-muted-foreground">
+                Connect the wallet you deposited from to see your stake, your
+                rewards and what is ready for you.
+              </p>
+              <Button
+                className="mt-7"
+                size="lg"
+                disabled={
+                  !poolStore.network.configured || poolStore.isConnecting
+                }
+                onClick={() => {
+                  poolStore.connect();
+                }}
+              >
+                {poolStore.isConnecting ? "Connecting…" : "Connect wallet"}
+              </Button>
+              <div className="mt-6 max-w-md empty:hidden">
+                {!poolStore.network.configured && <PoolNotices />}
+              </div>
+            </div>
+            <QueueScene className="mx-auto w-full max-w-xl" />
+          </div>
+        </div>
+        <Explain />
       </div>
     );
   return (
-    <div className="page-enter mx-auto max-w-3xl space-y-4 py-6">
-      <h1 className="text-2xl font-bold">Withdrawals and rewards</h1>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="surface-ember">
-          <CardHeader>
-            <CardTitle className="text-xl">Request QRL</CardTitle>
-            <CardDescription>
-              {pool?.recovering
-                ? "Normal requests are closed. Use the recovery claim below for available native cash."
-                : "Principal and reward requests share one global FIFO queue. One active request per wallet."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <fieldset className="flex flex-wrap gap-4 text-sm">
-              <legend className="sr-only">Request type</legend>
-              {(["principal", "rewards"] as const).map((value) => (
-                <label
-                  key={value}
-                  className="flex cursor-pointer items-center gap-2"
-                >
-                  <input
-                    type="radio"
-                    name="request-kind"
-                    checked={kind === value}
-                    onChange={() => {
-                      setKind(value);
-                      setAmount("");
-                    }}
-                  />
-                  {value === "principal" ? "Withdraw position" : "Rewards only"}
-                </label>
-              ))}
-            </fieldset>
-            <p className="text-xs text-muted-foreground">
-              {pool?.recovering
-                ? "Frozen checkpoint reference"
-                : "Last checkpoint value"}
-              :{" "}
-              <span className="font-numeric">
-                {formatAmount(available)} QRL
-              </span>
-            </p>
-            <AmountInput
-              value={amount}
-              onChange={setAmount}
-              balance={available}
-              symbol="QRL"
-              disabled={!canRequest}
-            />
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button
-              className="w-full"
-              disabled={!canRequest || parsed === null || !!error}
-              onClick={() => void send(false)}
-            >
-              Request amount
-            </Button>
-            <Button
-              className="w-full"
-              variant="outline"
-              disabled={!canRequest || (kind === "rewards" && available === 0n)}
-              onClick={() => void send(true)}
-            >
-              {kind === "rewards"
-                ? "Request all available rewards"
-                : "Request full position"}
-            </Button>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Final value and the 10% eligible-gain fee are determined at a
-              future authenticated cutoff. Full-position requests include the
-              position's value at that cutoff. Validator exits may be required;
-              there is no fixed withdrawal countdown.
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="border-l-2 border-l-identity-accent">
-          <CardHeader>
-            <CardTitle className="text-xl">Claim native QRL</CardTitle>
-            <CardDescription>
-              Reserved cash is paid directly to this wallet.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="font-numeric text-2xl font-semibold">
-              {formatAmount(account.claimable)} QRL
-            </p>
-            <Button
-              className="w-full"
-              disabled={!poolStore.canTransact || account.claimable === 0n}
-              onClick={() => void poolStore.claim()}
-            >
-              Claim QRL
-            </Button>
-            {request ? (
-              <div className="space-y-2 rounded-md border p-3 text-sm">
-                <p className="font-medium">
-                  Queued {request.rewardsOnly ? "reward" : "position"} request #
-                  {request.id.toString()}
-                </p>
-                <p className="font-numeric">
-                  {request.amount === MAX_NATIVE_REQUEST
-                    ? "Full amount at reservation"
-                    : `${formatAmount(request.amount)} QRL requested`}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Requested in block {request.requestBlock.toString()}. The
-                  position remains exposed to rewards and losses until cash is
-                  reserved.
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!poolStore.normalOpen}
-                  onClick={() => void poolStore.cancelRequest()}
-                >
-                  Cancel request
-                </Button>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No active withdrawal or reward request.
-              </p>
-            )}
-            {pool?.poolStatus === 2n && !pool.recovering && (
-              <div className="space-y-3 rounded-md border border-secondary/40 p-3">
-                <p className="font-medium">Cash recovery is available</p>
-                <p className="text-xs text-muted-foreground">
-                  The verification or pool accounting deadline has passed.
-                  Anyone can begin permanent recovery. This preserves reserved
-                  claims and pending refunds, then distributes available and
-                  later returned cash using frozen positions. Normal staking
-                  cannot restart in this pool.
-                </p>
-                <Button
-                  className="w-full"
-                  disabled={!poolStore.canTransact}
-                  onClick={() => void poolStore.beginRecovery()}
-                >
-                  Begin permanent recovery
-                </Button>
-              </div>
-            )}
-            {pool?.recovering && (
-              <div className="space-y-3 rounded-md border border-secondary/40 p-3">
-                <p className="font-medium">Permanent recovery</p>
-                <p className="text-xs text-muted-foreground">
-                  Your frozen position receives its share of available and later
-                  returned cash. New fees are not earned during recovery.
-                  Validator returns can still require independent exit
-                  submission and protocol waiting periods.
-                </p>
-                <p className="font-numeric text-sm">
-                  Currently recoverable:{" "}
-                  {formatAmount(account.recoveryClaimable)} QRL
-                </p>
-                <p className="font-numeric text-sm">
-                  Recovery paid to you: {formatAmount(account.recoveryClaimed)}{" "}
-                  QRL
-                </p>
-                <Button
-                  className="w-full"
-                  disabled={
-                    !poolStore.canTransact || account.recoveryClaimable === 0n
-                  }
-                  onClick={() => void poolStore.claimRecovery()}
-                >
-                  Claim recovered cash
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+    <div className="space-y-16 pb-24 sm:space-y-20">
+      <div className="hero">
+        <div className="shell page-enter pb-24 pt-8 sm:pt-10">
+          <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-[2rem]">
+            {TITLE}
+          </h1>
+          <div className="mt-6 grid items-start gap-6 [grid-template-columns:minmax(0,1fr)] lg:[grid-template-columns:minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="space-y-6">
+              <RecoveryCard />
+              {!pool?.recovering && pool?.poolStatus !== 2n && <RequestCard />}
+            </div>
+            <ClaimPanel />
+          </div>
+        </div>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Pending deposit refunds</CardTitle>
-          <CardDescription>
-            Unadmitted deposits remain refundable to their original wallet.
-            Refunds wait while checkpoint batches are being processed.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm">
-            Pending:{" "}
-            <span className="font-numeric">
-              {formatAmount(account.pending)} QRL
-            </span>
-          </p>
-          {poolStore.pendingDeposits.map((item) => (
-            <div
-              key={item.id.toString()}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
-            >
-              <span className="font-numeric">
-                #{item.id.toString()} · {formatAmount(item.amount)} QRL
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!poolStore.canTransact || pool?.stage !== 0n}
-                onClick={() => void poolStore.cancelPending(item.id)}
-              >
-                Refund deposit
-              </Button>
-            </div>
-          ))}
-          {account.pending > 0n && (
-            <div className="space-y-2">
-              <label
-                htmlFor="pending-id"
-                className="text-xs text-muted-foreground"
-              >
-                Deposit ID from your DepositQueued transaction (use this if
-                history is unavailable)
-              </label>
-              <div className="flex gap-2">
-                <Input
-                  id="pending-id"
-                  className="min-w-0"
-                  inputMode="numeric"
-                  value={depositId}
-                  onChange={(event) => {
-                    setDepositId(event.target.value.replace(/[^0-9]/g, ""));
-                  }}
-                  placeholder="Deposit ID"
-                />
-                <Button
-                  variant="outline"
-                  disabled={
-                    !poolStore.canTransact ||
-                    pool?.stage !== 0n ||
-                    !/^\d+$/.test(depositId)
-                  }
-                  onClick={() =>
-                    void poolStore.cancelPending(BigInt(depositId))
-                  }
-                >
-                  Refund
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <PendingDeposits />
+      {!pool?.recovering && <Explain />}
     </div>
   );
 });
