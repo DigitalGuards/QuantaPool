@@ -143,8 +143,9 @@ const RequestCard = observer(() => {
         )}
         {!account.hasPosition && !request && (
           <Notice>
-            You have no stake in the pool yet, so there is nothing to take out
-            here.
+            {account.claimable > 0n
+              ? "Your whole stake is set aside. Claim it to get it in your wallet."
+              : "You have no stake in the pool, so there is nothing to take out here."}
           </Notice>
         )}
       </div>
@@ -232,12 +233,15 @@ const ClaimPanel = observer(() => {
                         {(request.id - pool.queueHead).toString()}
                       </span>,
                     ],
+                    ["Ready in the pool", <Quanta value={pool.freeCash} />],
                   ] as const)
                 : []),
             ]}
           />
           <p className="mt-2 text-sm leading-relaxed text-white/90">
-            It still shares in rewards and losses until it is set aside.
+            The line is paid from the cash in the pool. When that is short, a
+            validator has to stop first. Your request still shares in rewards
+            and losses until it is set aside.
           </p>
           <button
             type="button"
