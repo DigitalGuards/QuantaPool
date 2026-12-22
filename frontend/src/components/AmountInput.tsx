@@ -1,10 +1,6 @@
 import { formatAmount, formatUnits } from "@/utils/format";
 import { NATIVE_UNIT } from "@/config/networks";
-import {
-  dotForTypedComma,
-  normalizeAmount,
-  typesDecimalComma,
-} from "@/utils/amountInput";
+import { dotForTypedComma, typesDecimalComma } from "@/utils/amountInput";
 
 interface AmountInputProps {
   id: string;
@@ -58,14 +54,13 @@ export function AmountInput({
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
             onChange={(event) => {
-              const next = normalizeAmount(
-                dotForTypedComma(
-                  value,
-                  event.target.value,
-                  typesDecimalComma(navigator.language, navigator.userAgent),
-                ),
+              const next = dotForTypedComma(
+                value,
+                event.target.value.trim(),
+                typesDecimalComma(navigator.language, navigator.userAgent),
               );
-              if (/^[\d.,]*$/.test(next)) onChange(next);
+              // Commas stay as typed, so "1,000" can be refused as a whole.
+              if (/^[\d,]*\.?[\d,]*$/.test(next)) onChange(next);
             }}
             className="font-numeric min-w-0 flex-1 bg-transparent text-[2rem] font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/70 disabled:cursor-not-allowed"
           />

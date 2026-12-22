@@ -127,6 +127,8 @@ export interface PoolStats {
   stage: bigint;
   pendingHead: bigint;
   queueHead: bigint;
+  /** All requests ever made; those from queueHead on are still in line. */
+  requestCount: bigint;
   totalShares: bigint;
   recoveryPaid: bigint;
   frozenShares: bigint;
@@ -1202,6 +1204,7 @@ export class PoolStore {
       "stage",
       "pendingHead",
       "queueHead",
+      "requestCount",
       "totalShares",
       "recoveryPaid",
       "frozenShares",
@@ -1230,6 +1233,7 @@ export class PoolStore {
         stage: readUnsignedInteger(data.stage),
         pendingHead: readUnsignedInteger(data.pendingHead),
         queueHead: readUnsignedInteger(data.queueHead),
+        requestCount: readUnsignedInteger(data.requestCount),
         totalShares: readUnsignedInteger(data.totalShares),
         recoveryPaid: readUnsignedInteger(data.recoveryPaid),
         frozenShares: readUnsignedInteger(data.frozenShares),

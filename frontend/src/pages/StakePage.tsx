@@ -13,18 +13,27 @@ import { useStore } from "@/stores/store";
 import { formatAmount } from "@/utils/format";
 import {
   holdsSomething,
-  missingForValidator,
   validatorProgress,
+  wholeQuantaMissing,
 } from "@/utils/poolView";
 
 /** Without pool numbers the droplet is a picture, at a pleasant height. */
 const PICTURE_LEVEL = 0.62;
 
+function requestsInLine(count: bigint): string {
+  return count === 1n
+    ? "1 withdrawal in line is paid first"
+    : `${count.toLocaleString("en-US")} withdrawals in line are paid first`;
+}
+
 const NextValidator = observer(({ drops }: { drops: boolean }) => {
   const { poolStore } = useStore();
-  const pool = poolStore.pool?.recovering ? null : poolStore.pool;
-  const missing = pool ? missingForValidator(pool) : null;
-  const level = pool ? validatorProgress(pool) : PICTURE_LEVEL;
+  const closing = !!poolStore.pool?.recovering;
+  const pool = closing ? null : poolStore.pool;
+  const level = pool ? validatorProgress(pool) : closing ? 0.2 : PICTURE_LEVEL;
+  // The contract pays the line from the same cash before a validator starts.
+  const inLine = pool ? pool.requestCount - pool.queueHead : 0n;
+  const missing = pool ? wholeQuantaMissing(pool) : 0n;
   return (
     <figure className="mx-auto w-full max-w-[25rem]">
       <Vessel
@@ -32,34 +41,40 @@ const NextValidator = observer(({ drops }: { drops: boolean }) => {
         drops={drops}
         label={
           pool
-            ? `The pool is ${Math.floor(level * 100).toString()}% of the way to its next validator`
-            : "A droplet filling up"
+            ? `The pool has ${Math.floor(level * 100).toString()}% of the cash its next validator needs`
+            : "A droplet with orange liquid"
         }
       />
       <figcaption className="mt-1 text-center">
-        {pool && missing !== null ? (
+        {pool ? (
           <>
             <span className="font-display text-lg font-semibold">
               {missing > 0n ? (
                 <>
+                  {inLine > 0n && "At least "}
                   <span className="font-numeric">
-                    {formatAmount(missing, 18, 0)}
+                    {missing.toLocaleString("en-US")}
                   </span>{" "}
                   {NATIVE_UNIT} to the next validator
                 </>
+              ) : inLine > 0n ? (
+                "The next validator is close"
               ) : (
                 "Enough for the next validator"
               )}
             </span>
             <span className="font-numeric mt-0.5 block text-muted-foreground">
-              {formatAmount(pool.freeCash + pool.pendingTotal, 18, 0)} ready in
-              the pool
+              {inLine > 0n
+                ? requestsInLine(inLine)
+                : `${formatAmount(pool.freeCash + pool.pendingTotal, 18, 0)} ready in the pool`}
             </span>
           </>
         ) : (
-          <span className="text-muted-foreground">
-            Every deposit helps fill the next validator.
-          </span>
+          !closing && (
+            <span className="text-muted-foreground">
+              Every deposit helps fill the next validator.
+            </span>
+          )
         )}
       </figcaption>
     </figure>
@@ -74,7 +89,7 @@ export const StakePage = observer(() => {
   return (
     <div className="space-y-20 pb-24 sm:space-y-28">
       <div className="hero">
-        <div className="shell page-enter grid gap-x-16 gap-y-10 pb-20 pt-8 [grid-template-columns:minmax(0,1fr)] sm:pt-10 lg:[grid-template-columns:minmax(0,34rem)_minmax(0,1fr)] lg:pb-24">
+        <div className="shell page-enter grid gap-x-10 xl:gap-x-16 gap-y-10 pb-20 pt-8 [grid-template-columns:minmax(0,1fr)] sm:pt-10 lg:[grid-template-columns:minmax(0,1.1fr)_minmax(0,1fr)] xl:[grid-template-columns:minmax(0,34rem)_minmax(0,1fr)] lg:pb-24">
           <div className={showPosition ? "" : "self-center"}>
             {closing ? (
               <div className="py-4">

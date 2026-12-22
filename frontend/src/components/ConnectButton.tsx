@@ -23,7 +23,7 @@ export const ConnectButton = observer(() => {
           className="inline-flex h-11 items-center whitespace-nowrap rounded-full pl-3.5 pr-0.5 font-data text-[0.8125rem] text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <span>{start}</span>
-          <span className="hidden sm:inline">...{end}</span>
+          <span className="hidden sm:inline md:max-lg:hidden">...{end}</span>
         </a>
         <button
           type="button"
@@ -51,7 +51,8 @@ export const ConnectButton = observer(() => {
         "Connecting…"
       ) : (
         <span>
-          Connect<span className="hidden sm:inline"> wallet</span>
+          Connect
+          <span className="hidden sm:inline md:max-lg:hidden"> wallet</span>
         </span>
       )}
     </Button>

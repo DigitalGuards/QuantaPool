@@ -1,3 +1,5 @@
+import { parseUnits } from "./format.ts";
+
 /**
  * Commas in a typed amount, by the web wallet's rule: one comma is the decimal
  * mark ("1,5"), and a comma that could group thousands ("1,000") is refused.
@@ -34,3 +36,25 @@ export function dotForTypedComma(
   if (!decimalComma || /[.,]/.test(previous)) return next;
   return next === `${previous},` ? `${previous}.` : next;
 }
+
+export interface TypedAmount {
+  /** The amount in planck, or null while there is none to send. */
+  value: bigint | null;
+  /** The text the store may parse. */
+  text: string;
+  /** Not a number we can read safely; an unfinished or zero amount is fine. */
+  unreadable: boolean;
+}
+
+/** Reads the field as it stands; the field itself keeps what was typed. */
+export function readTypedAmount(typed: string): TypedAmount {
+  const text = normalizeAmount(typed);
+  if (/^0*[.,]?0*$/.test(text)) return { value: null, text, unreadable: false };
+  try {
+    return { value: parseUnits(text), text, unreadable: false };
+  } catch {
+    return { value: null, text, unreadable: true };
+  }
+}
+
+export const AMOUNT_FORMAT_HINT = "Write the amount like 1000 or 0.5";

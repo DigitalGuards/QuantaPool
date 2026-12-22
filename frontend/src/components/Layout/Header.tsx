@@ -25,7 +25,7 @@ export function Header() {
           </Link>
           <nav
             aria-label="Main navigation"
-            className="hidden items-center gap-8 md:flex"
+            className="hidden items-center gap-5 md:flex lg:gap-8"
           >
             {NAV.map((item) => (
               <NavLink key={item.to} to={item.to} end className="nav-link">

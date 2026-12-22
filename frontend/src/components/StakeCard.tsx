@@ -7,37 +7,29 @@ import { PoolNotices } from "@/components/PoolNotices";
 import { Rows } from "@/components/Rows";
 import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
-import { formatAmount, parseUnits } from "@/utils/format";
+import { AMOUNT_FORMAT_HINT, readTypedAmount } from "@/utils/amountInput";
+import { formatAmount } from "@/utils/format";
 
 export const StakeCard = observer(() => {
   const { poolStore } = useStore();
   const [amount, setAmount] = useState("");
   const account = poolStore.account,
     pool = poolStore.pool;
-  let parsed: bigint | null = null;
-  try {
-    if (amount) parsed = parseUnits(amount);
-  } catch {
-    /* Said below. */
-  }
-  const error = !amount
-    ? null
-    : amount.includes(",")
-      ? "Write the amount without commas, for example 1000 or 0.5"
-      : parsed === null || parsed === 0n
-        ? "Enter an amount above zero"
-        : pool && parsed < pool.minDeposit
-          ? `The smallest deposit is ${formatAmount(pool.minDeposit)} ${NATIVE_UNIT}`
+  const typed = readTypedAmount(amount);
+  const parsed = typed.value;
+  const error = typed.unreadable
+    ? AMOUNT_FORMAT_HINT
+    : parsed === null
+      ? null
+      : pool && parsed < pool.minDeposit
+        ? `The smallest deposit is ${formatAmount(pool.minDeposit)} ${NATIVE_UNIT}`
+        : account && parsed > account.qrlBalance
+          ? `You have ${formatAmount(account.qrlBalance)} ${NATIVE_UNIT}`
           : poolStore.stakeableBalance !== null &&
               parsed > poolStore.stakeableBalance
             ? "Keep a little in your wallet for the network fee"
             : null;
-  const ready =
-    !!account &&
-    poolStore.normalOpen &&
-    parsed !== null &&
-    parsed > 0n &&
-    !error;
+  const ready = !!account && poolStore.normalOpen && parsed !== null && !error;
 
   return (
     <section
@@ -71,14 +63,12 @@ export const StakeCard = observer(() => {
           disabled={!ready}
           onClick={() => {
             if (ready)
-              void poolStore.stake(amount).then((ok) => {
+              void poolStore.stake(typed.text).then((ok) => {
                 if (ok) setAmount("");
               });
           }}
         >
-          {ready && parsed !== null
-            ? `Deposit ${formatAmount(parsed)} ${NATIVE_UNIT}`
-            : "Deposit"}
+          {ready ? `Deposit ${formatAmount(parsed)} ${NATIVE_UNIT}` : "Deposit"}
         </Button>
       ) : (
         <Button

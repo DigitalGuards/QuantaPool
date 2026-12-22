@@ -30,6 +30,11 @@ export function missingForValidator(pool: PoolNumbers): bigint {
   return ceilDiv((need - have) * BPS, BPS - BUFFER_BPS);
 }
 
+/** The same in whole Quanta, rounded up so the number shown is enough. */
+export function wholeQuantaMissing(pool: PoolNumbers): bigint {
+  return ceilDiv(missingForValidator(pool), QUANTA);
+}
+
 /** How far the pool is on the way to its next validator, 0 to 1. */
 export function validatorProgress(pool: PoolNumbers): number {
   const have = pool.freeCash + pool.pendingTotal;

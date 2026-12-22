@@ -4,6 +4,7 @@ import {
   missingForValidator,
   poolParts,
   validatorProgress,
+  wholeQuantaMissing,
 } from "./poolView.ts";
 
 const Q = 10n ** 18n;
@@ -63,4 +64,11 @@ void test("the parts add up to everything the pool holds", () => {
     44_523n * Q,
   );
   assert.equal(parts[0]?.value, 40_000n * Q);
+});
+
+void test("depositing the number shown is enough", () => {
+  const current = pool(0n, 0n, 40_000n);
+  const shown = wholeQuantaMissing(current);
+  assert.equal(shown, 106n);
+  assert.equal(starts((40_000n + shown) * Q, (40_000n + shown) * Q), true);
 });

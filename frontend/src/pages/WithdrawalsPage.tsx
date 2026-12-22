@@ -12,10 +12,8 @@ import { QueueScene } from "@/components/scenes/Scenes";
 import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
 import { formatAmount } from "@/utils/format";
-import {
-  MAX_NATIVE_REQUEST,
-  nativeRequestAmount,
-} from "@/utils/nativePosition";
+import { AMOUNT_FORMAT_HINT, readTypedAmount } from "@/utils/amountInput";
+import { MAX_NATIVE_REQUEST } from "@/utils/nativePosition";
 import { cn } from "@/utils/cn";
 
 type Kind = "principal" | "rewards";
@@ -73,28 +71,20 @@ const RequestCard = observer(() => {
   const account = poolStore.account;
   if (!account) return null;
   const request = poolStore.withdrawals[0];
-  let parsed: bigint | null = null;
-  try {
-    if (amount) parsed = nativeRequestAmount(amount);
-  } catch {
-    /* Said below. */
-  }
+  const typed = readTypedAmount(amount);
+  const parsed = typed.value;
   const available = kind === "rewards" ? account.rewards : account.qrlValue;
-  const error = !amount
-    ? null
-    : amount.includes(",")
-      ? "Write the amount without commas, for example 1000 or 0.5"
-      : parsed === null
-        ? "Enter an amount above zero"
-        : parsed > available
-          ? `You have ${formatAmount(available)} ${NATIVE_UNIT} here`
-          : null;
+  const error = typed.unreadable
+    ? AMOUNT_FORMAT_HINT
+    : parsed !== null && parsed > available
+      ? `You have ${formatAmount(available)} ${NATIVE_UNIT} here`
+      : null;
   const canRequest = poolStore.normalOpen && account.hasPosition && !request;
   const send = async (full: boolean) => {
     const ok =
       kind === "rewards"
-        ? await poolStore.requestRewards(amount, full)
-        : await poolStore.requestUnstake(amount, full);
+        ? await poolStore.requestRewards(typed.text, full)
+        : await poolStore.requestUnstake(typed.text, full);
     if (ok) setAmount("");
   };
   return (
