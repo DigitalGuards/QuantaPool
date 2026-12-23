@@ -21,9 +21,8 @@ import {
 const PICTURE_LEVEL = 0.62;
 
 function requestsInLine(count: bigint): string {
-  return count === 1n
-    ? "1 withdrawal in line is paid first"
-    : `${count.toLocaleString("en-US")} withdrawals in line are paid first`;
+  // The contract counts cancelled requests too, until it passes them.
+  return `Up to ${count.toLocaleString("en-US")} ${count === 1n ? "withdrawal is" : "withdrawals are"} paid first`;
 }
 
 const NextValidator = observer(({ drops }: { drops: boolean }) => {
@@ -48,7 +47,7 @@ const NextValidator = observer(({ drops }: { drops: boolean }) => {
       <figcaption className="mt-1 text-center">
         {pool ? (
           <>
-            <span className="font-display text-lg font-semibold">
+            <span className="font-display block text-balance text-lg font-semibold">
               {missing > 0n ? (
                 <>
                   {inLine > 0n && "At least "}
