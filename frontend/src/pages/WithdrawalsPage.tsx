@@ -11,7 +11,7 @@ import { Rows } from "@/components/Rows";
 import { QueueScene } from "@/components/scenes/Scenes";
 import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
-import { formatAmount, withoutRounding } from "@/utils/format";
+import { formatAmount, formatHeld, withoutRounding } from "@/utils/format";
 import { AMOUNT_FORMAT_HINT, readTypedAmount } from "@/utils/amountInput";
 import { MAX_NATIVE_REQUEST } from "@/utils/nativePosition";
 import { cn } from "@/utils/cn";
@@ -193,7 +193,7 @@ const ClaimPanel = observer(() => {
         Ready to claim
       </h2>
       <p className="font-numeric mt-2 break-all text-[2.75rem] font-semibold leading-none tracking-tight">
-        {formatAmount(account.claimable)}
+        {formatHeld(account.claimable)}
       </p>
       <p className="mt-2 text-white/90">{NATIVE_UNIT}</p>
       <Button
@@ -473,6 +473,9 @@ export const WithdrawalsPage = observer(() => {
     account.pending > 0n &&
     !account.hasPosition &&
     poolStore.withdrawals.length === 0;
+  const claimFirst =
+    !pool?.recovering &&
+    (account.claimable > 0n || poolStore.withdrawals.length > 0);
   return (
     <div className="space-y-16 pb-24 sm:space-y-20">
       <div className="hero">
@@ -481,7 +484,8 @@ export const WithdrawalsPage = observer(() => {
             {TITLE}
           </h1>
           <div className="mt-6 grid items-start gap-6 [grid-template-columns:minmax(0,1fr)] lg:[grid-template-columns:minmax(0,1.1fr)_minmax(0,1fr)]">
-            <div className="space-y-6">
+            {/* On a phone the claim comes first when there is one to make. */}
+            <div className={cn("space-y-6", claimFirst && "max-lg:order-last")}>
               <RecoveryCard />
               {onlyWaiting ? (
                 <PendingDeposits card />

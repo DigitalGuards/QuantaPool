@@ -6,7 +6,7 @@ import { Quanta } from "@/components/Quanta";
 import { Rows } from "@/components/Rows";
 import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
-import { formatAmount, ROUNDING } from "@/utils/format";
+import { formatHeld, ROUNDING } from "@/utils/format";
 import { hasValidators } from "@/utils/poolView";
 import { cn } from "@/utils/cn";
 
@@ -104,7 +104,7 @@ export const PositionPanel = observer(() => {
             : "Your stake"}
       </h2>
       <p className="font-numeric mt-2 break-all text-[2.75rem] font-semibold leading-none tracking-tight sm:text-[3.25rem]">
-        {formatAmount(
+        {formatHeld(
           recovering
             ? account.recoveryClaimable
             : waiting
@@ -121,7 +121,7 @@ export const PositionPanel = observer(() => {
         <Button asChild variant="onPanel">
           <Link to="/withdrawals">
             {toClaim > 0n
-              ? `Claim ${formatAmount(toClaim)}`
+              ? `Claim ${formatHeld(toClaim)}`
               : waiting
                 ? "Take it back"
                 : "Withdraw or claim"}

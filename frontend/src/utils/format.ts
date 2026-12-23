@@ -57,13 +57,18 @@ export function formatAmount(
   maxFraction = 4,
 ): string {
   const negative = value < 0n;
-  const abs = withoutRounding(negative ? -value : value);
+  const abs = negative ? -value : value;
   const base = 10n ** BigInt(decimals);
   const whole = abs / base;
   const fractionDigits = (abs % base).toString().padStart(decimals, "0");
   const fraction = fractionDigits.slice(0, maxFraction).replace(/0+$/, "");
   const grouped = whole.toLocaleString("en-US");
   return `${negative ? "-" : ""}${grouped}${fraction ? `.${fraction}` : ""}`;
+}
+
+/** An amount the pool keeps for someone. Wallet balances and limits stay exact. */
+export function formatHeld(value: bigint): string {
+  return formatAmount(withoutRounding(value));
 }
 
 /** Basis points as an exact percentage string, for example 1000 becomes "10%". */
