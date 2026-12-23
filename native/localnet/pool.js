@@ -66,15 +66,20 @@ async function main() {
         let free = BigInt(await pool.methods.freeCash().call());
         const pending = BigInt(await pool.methods.claimReserve().call());
         let used = 0n; const asked = [];
+        const waiting = async who => BigInt((await pool.methods.getPosition(L.address(who)).call()).activeRequestPlusOne) !== 0n;
         for (const head of heads) {
             const value = BigInt(await pool.methods.positionValue(L.address(head)).call());
-            const data = pool.methods.requestWithdrawal(2n ** 256n - 1n).encodeABI();
-            const r = await L.send(`${head} requestWithdrawal all`, head, { to: L.deployment().addresses.NativeQrlPool, data });
-            asked.push(`${head} ${fmt(value)} (block ${r.block})`);
+            if (await waiting(head)) asked.push(`${head} ${fmt(value)} (before a restart)`);
+            else {
+                const data = pool.methods.requestWithdrawal(2n ** 256n - 1n).encodeABI();
+                const r = await L.send(`${head} requestWithdrawal all`, head, { to: L.deployment().addresses.NativeQrlPool, data });
+                asked.push(`${head} ${fmt(value)} (block ${r.block})`);
+            }
             used += value;
             if (used > free) break;
         }
         if (used <= free) throw new Error(`free cash ${fmt(free)} covers every listed exit`);
+        if (await waiting(name)) return L.milestone(`queue built before a restart: full exits ${asked.join(', ')}; ${name} waits behind them`);
         const data = pool.methods.requestWithdrawal(quanta(arg)).encodeABI();
         const r = await L.send(`${name} requestWithdrawal ${arg}`, name, { to: L.deployment().addresses.NativeQrlPool, data });
         return L.milestone(`queue built: free cash ${fmt(free)} (claim reserve ${fmt(pending)}); full exits ${asked.join(', ')}; then ${name} asks ${arg} at block ${r.block}`);

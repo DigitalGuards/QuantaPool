@@ -73,9 +73,61 @@ async function sendBatch(label, items) {
     for (let i = 0; i < items.length; i += 3) {
         const sent = [];
         for (const item of items.slice(i, i + 3)) sent.push(await L.send(item.name, 'actor', { ...item.tx, wait: false }));
-        for (const r of sent) results.push(await L.confirm({ ...r, name: `${label}`, actor: 'actor' }));
+        for (const r of sent) results.push(await L.confirm({ ...r, name: `${label}` }));
     }
     return results;
+}
+
+// Walks the finalized blocks back to the previous snapshot and settles the pool.
+async function appendBlocks(label, flows, records) {
+    const executor = L.contract('NativeCheckpointExecutor');
+    const blocks = flows.map(b => ({ ...b, header: header(b.header) }));
+    const groups = [];
+    for (let i = 0; i < blocks.length; i += 4) groups.push(blocks.slice(i, i + 4));
+    const calls = [];
+    for (let i = 0; i < Math.max(groups.length, 1); i += 3) {
+        const chunk = groups.slice(i, i + 3);
+        const finish = i + 3 >= groups.length;
+        const data = executor.methods.appendAndSettle(chunk, finish).encodeABI();
+        assert((data.length - 2) / 2 < 120000, 'executor calldata too large');
+        calls.push({ name: `${label} appendAndSettle ${i}${finish ? ' finish' : ''}`, tx: { to: L.deployment().addresses.NativeCheckpointExecutor, data, gas: finish ? 14_000_000n : 6_000_000n } });
+    }
+    records.push(...await sendBatch(`${label} blocks`, calls));
+}
+
+async function appendValidators(label, validators, from, records) {
+    const portfolio = L.contract('NativePortfolioVerifier');
+    for (let i = from; i < validators.length; i += 4) {
+        records.push(await L.send(`${label} appendValidators ${i}`, 'actor', { to: L.deployment().addresses.NativePortfolioVerifier,
+            data: portfolio.methods.appendValidators(validators.slice(i, i + 4).map(witness)).encodeABI(), gas: 3_000_000n }));
+    }
+}
+
+// A run that stopped in the middle of a checkpoint left it open on chain, and the
+// verifier takes no new one until it is complete. Continues from its own progress.
+async function finishOpen(stopSlot, indices) {
+    const portfolio = L.contract('NativePortfolioVerifier');
+    const open = await portfolio.methods.checkpointProgress().call();
+    if (!open.active) return;
+    const to = L.deployment().addresses.NativePortfolioVerifier;
+    const abort = portfolio.methods.abortStaleCheckpoint().encodeABI();
+    if (await L.preflight('actor', to, abort) === null) {
+        await L.send('abortStaleCheckpoint', 'actor', { to, data: abort });
+        L.milestone(`checkpoint ${open.slot} was too old after a restart and is dropped`);
+        return;
+    }
+    const slot = Number(open.slot);
+    const flows = L.tool(['flow', '-from', String(stopSlot + 1), '-to', String(slot)]).reverse();
+    const done = flows.findIndex(b => b.header.parentRoot.toLowerCase() === open.nextHeaderRoot.toLowerCase()) + 1;
+    L.log(`finishing the open checkpoint ${slot}: ${open.validatorCursor} of ${open.registeredCount} validators, ${done} of ${flows.length} blocks were in`);
+    const records = [];
+    if (Number(open.validatorCursor) < Number(open.registeredCount)) {
+        const w = L.tool(['state', '-slot', String(slot), '-indices', indices.slice(0, Number(open.registeredCount)).join(',')]).witness;
+        await appendValidators('reopened', w.validators, Number(open.validatorCursor), records);
+    }
+    await appendBlocks('reopened', flows.slice(done), records);
+    await drainStage(L.contract('NativeQrlPool'), 'reopened', records);
+    L.milestone(`checkpoint ${slot} finished after a restart in ${records.length} transactions`);
 }
 
 async function checkpoint({ hold = false, admit = false, label = 'checkpoint', key = 'validator' } = {}) {
@@ -83,20 +135,25 @@ async function checkpoint({ hold = false, admit = false, label = 'checkpoint', k
     const finality = L.contract('NativeFinalityVerifier');
     const portfolio = L.contract('NativePortfolioVerifier');
     const pool = L.contract('NativeQrlPool');
-    const executor = L.contract('NativeCheckpointExecutor');
+    const registered = async () => {
+        const count = Number(await portfolio.methods.registryCount().call());
+        const indices = [];
+        for (let i = 0; i < count; i++) indices.push(Number((await portfolio.methods.registeredValidator(i).call()).index));
+        return indices;
+    };
+    const previousSlot = async () => Number(Number(await portfolio.methods.snapshotId().call()) === 0
+        ? await portfolio.methods.initialSlot().call() : (await portfolio.methods.latestSnapshot().call()).slot);
+    resumeKeeper();
+    await finishOpen(await previousSlot(), await registered());
     await waitCovered();
     await pauseKeeper();
     const started = Date.now();
     try {
         const slot = Number(await finality.methods.finalizedSlot().call());
         const stateRoot = await finality.methods.finalizedStateRoot().call();
-        const snapshotId = Number(await portfolio.methods.snapshotId().call());
-        const latest = snapshotId === 0 ? null : await portfolio.methods.latestSnapshot().call();
-        const stopSlot = snapshotId === 0 ? Number(await portfolio.methods.initialSlot().call()) : Number(latest.slot ?? latest[0]);
+        const stopSlot = await previousSlot();
         assert(slot > stopSlot, `finality ${slot} has not advanced past ${stopSlot}`);
-        const count = Number(await portfolio.methods.registryCount().call());
-        const indices = [];
-        for (let i = 0; i < count; i++) indices.push(Number((await portfolio.methods.registeredValidator(i).call()).index));
+        const indices = await registered();
         let candidate = null;
         if (admit) {
             const keys = L.read(path.join(L.runDir, `${key}-deposits.json`));
@@ -117,23 +174,8 @@ async function checkpoint({ hold = false, admit = false, label = 'checkpoint', k
         await drainStage(pool, `${label} leftover`, records);
         records.push(await L.send(`${label} beginCheckpoint ${slot}`, 'actor', { to: d.addresses.NativePortfolioVerifier,
             data: portfolio.methods.beginCheckpoint(cash).encodeABI(), gas: 3_000_000n }));
-        const registered = w.validators.slice(0, indices.length);
-        for (let i = 0; i < registered.length; i += 4) {
-            records.push(await L.send(`${label} appendValidators ${i}`, 'actor', { to: d.addresses.NativePortfolioVerifier,
-                data: portfolio.methods.appendValidators(registered.slice(i, i + 4).map(witness)).encodeABI(), gas: 3_000_000n }));
-        }
-        const blocks = flows.map(b => ({ ...b, header: header(b.header) }));
-        const groups = [];
-        for (let i = 0; i < blocks.length; i += 4) groups.push(blocks.slice(i, i + 4));
-        const calls = [];
-        for (let i = 0; i < groups.length; i += 3) {
-            const chunk = groups.slice(i, i + 3);
-            const finish = i + 3 >= groups.length;
-            const data = executor.methods.appendAndSettle(chunk, finish).encodeABI();
-            assert((data.length - 2) / 2 < 120000, 'executor calldata too large');
-            calls.push({ name: `${label} appendAndSettle ${i}${finish ? ' finish' : ''}`, tx: { to: d.addresses.NativeCheckpointExecutor, data, gas: finish ? 14_000_000n : 6_000_000n } });
-        }
-        records.push(...await sendBatch(`${label} blocks`, calls));
+        await appendValidators(label, w.validators.slice(0, indices.length), 0, records);
+        await appendBlocks(label, flows, records);
         await drainStage(pool, label, records);
         const gas = records.reduce((s, r) => s + BigInt(r.gasUsed || 0), 0n);
         const snapshot = await portfolio.methods.latestSnapshot().call();

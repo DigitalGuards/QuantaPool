@@ -21,13 +21,20 @@ const web3 = new Web3(new Web3.providers.HttpProvider(network.rpc));
 const runDir = path.join(state, 'run');
 fs.mkdirSync(runDir, { recursive: true });
 const journal = path.join(runDir, 'transactions.jsonl');
+// Signed transactions wait here from before they are sent until they are
+// confirmed; run/steps holds the finished steps of run.sh (see settle.js).
+const sentDir = path.join(runDir, 'sent');
+const stepsDir = path.join(runDir, 'steps');
+fs.mkdirSync(sentDir, { recursive: true });
+fs.mkdirSync(stepsDir, { recursive: true });
+const sentFile = record => path.join(sentDir, `${record.actor}-${record.nonce}.json`);
 const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...args);
 
 async function rpc(method, params = []) {
     const response = await fetch(network.rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
     const value = await response.json();
-    if (value.error) { const e = new Error(`${method}: ${value.error.message}`); e.data = value.error.data; throw e; }
+    if (value.error) { const e = new Error(`${method}: ${value.error.message}`); e.data = value.error.data; e.refused = true; throw e; }
     return value.result;
 }
 async function beacon(p) {
@@ -82,10 +89,19 @@ async function send(name, actor, { to = null, data = '0x', value = 0n, gas = nul
     const nonce = s.nonce;
     const signed = await web3.qrl.accounts.signTransaction({ ...tx, gas: BigInt(limit), nonce, chainId: BigInt(network.chainId),
         maxFeePerGas: maxFee, maxPriorityFeePerGas: tip, type: '0x2' }, s.seed);
-    const hash = await rpc('qrl_sendRawTransaction', [signed.rawTransaction]);
+    const record = { name, actor, from: s.address, to, value: BigInt(value).toString(), hash: signed.transactionHash, nonce: nonce.toString(),
+        gasLimit: String(limit), sent: new Date().toISOString(), ...(process.env.QP_STEP ? { step: process.env.QP_STEP } : {}) };
+    const file = sentFile(record);
+    fs.writeFileSync(`${file}.new`, json({ record, raw: signed.rawTransaction }));
+    fs.renameSync(`${file}.new`, file);
+    try {
+        assert.equal(await rpc('qrl_sendRawTransaction', [signed.rawTransaction]), record.hash);
+    } catch (error) {
+        if (error.refused) fs.unlinkSync(file);
+        throw error;
+    }
     s.nonce += 1n;
-    const record = { name, actor, from: s.address, to, value: BigInt(value).toString(), hash, nonce: nonce.toString(), gasLimit: String(limit), sent: new Date().toISOString() };
-    if (!wait) { fs.appendFileSync(journal, `${json({ ...record, pending: true })}\n`); return { hash }; }
+    if (!wait) { fs.appendFileSync(journal, `${json({ ...record, pending: true })}\n`); return record; }
     return confirm(record);
 }
 async function confirm(record, timeoutMs = 180000) {
@@ -96,7 +112,10 @@ async function confirm(record, timeoutMs = 180000) {
             const out = { ...record, block: BigInt(receipt.blockNumber).toString(), status: BigInt(receipt.status).toString(),
                 gasUsed: BigInt(receipt.gasUsed).toString(), effectiveGasPrice: BigInt(receipt.effectiveGasPrice).toString(),
                 fee: (BigInt(receipt.gasUsed) * BigInt(receipt.effectiveGasPrice)).toString(), contractAddress: receipt.contractAddress || null };
-            fs.appendFileSync(journal, `${json(out)}\n`);
+            const known = fs.existsSync(journal) && fs.readFileSync(journal, 'utf8').split('\n').some(l => l.includes(record.hash) && l.includes('"gasUsed"'));
+            if (!known) fs.appendFileSync(journal, `${json(out)}\n`);
+            if (record.step && out.status === '1') fs.writeFileSync(path.join(stepsDir, record.step), `${record.hash}\n`);
+            fs.rmSync(sentFile(record), { force: true });
             if (out.status !== '1') { const e = new Error(`${record.name} reverted in ${record.hash} (block ${out.block})`); e.receipt = out; throw e; }
             return out;
         }
@@ -123,4 +142,4 @@ function milestone(text) {
     log(text);
 }
 module.exports = { root, state, network, web3, rpc, beacon, read, json, log, send, confirm, preflight, tool, contract, artifact,
-    address, accounts, signer, deployment, headSlot, nowSlot, milestone, checkChain, runDir };
+    address, accounts, signer, deployment, headSlot, nowSlot, milestone, checkChain, runDir, sentDir };

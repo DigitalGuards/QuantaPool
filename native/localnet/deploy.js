@@ -14,7 +14,7 @@ const deployment = L.read(path.join(L.root, 'config/rc1-deployment.json'));
 
 async function main() {
     const out = path.join(L.runDir, 'deployment.json');
-    assert(!fs.existsSync(out), 'already deployed');
+    if (fs.existsSync(out)) return L.log('already deployed');
     await L.checkChain();
     const code = await L.rpc('qrl_getCode', [L.network.canonicalDepositAddress, 'latest']);
     assert.equal(createHash('sha256').update(Buffer.from(code.slice(2), 'hex')).digest('hex'),

@@ -11,6 +11,8 @@ async function main() {
     const gate = L.contract('NativeValidatorGate');
     const exit = await gate.methods.storedExit(index).call();
     if (!exit.funded) throw new Error(`validator ${index} has no stored exit`);
+    const { status } = (await L.beacon(`/qrl/v1/beacon/states/head/validators/${index}`)).data;
+    if (!/^active_ongoing/.test(status)) return L.milestone(`validator ${index} is already leaving (${status})`);
     const body = { message: { epoch: String(exit.epoch), validator_index: String(index) }, signature: exit.signature };
     const response = await fetch(`${L.network.beacon}/qrl/v1/beacon/pool/voluntary_exits`, { method: 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
