@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatBasisPoints, shortenAddress } from "./format.ts";
+import {
+  formatAmount,
+  formatBasisPoints,
+  shortenAddress,
+  withoutRounding,
+} from "./format.ts";
 
 const Q128 = `Q11111111${"2".repeat(52)}33333333${"4".repeat(52)}55555555`;
 const Q40 = `Q11111111${"2".repeat(8)}33333333${"4".repeat(8)}55555555`;
@@ -34,4 +39,17 @@ void test("basis points format as exact percentages without floating-point conve
   assert.equal(formatBasisPoints(100n), "1%");
   assert.equal(formatBasisPoints(1n), "0.01%");
   assert.equal(formatBasisPoints(0n), "0%");
+});
+
+void test("the contract rounding a deposit down is not shown as a loss", () => {
+  const put = 2500_500000000000000000n;
+  assert.equal(formatAmount(put - 1n), "2,500.5");
+  assert.equal(withoutRounding(put - 1n), put);
+  // A real difference stays visible, and nothing else moves.
+  assert.equal(formatAmount(put - 10n ** 14n), "2,500.4999");
+  assert.equal(formatAmount(put - 1001n), "2,500.4999");
+  assert.equal(withoutRounding(put - 1001n), put - 1001n);
+  assert.equal(withoutRounding(put + 1n), put + 1n);
+  assert.equal(withoutRounding(0n), 0n);
+  assert.equal(formatAmount(0n), "0");
 });

@@ -6,7 +6,7 @@ import { Quanta } from "@/components/Quanta";
 import { Rows } from "@/components/Rows";
 import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
-import { formatAmount } from "@/utils/format";
+import { formatAmount, ROUNDING } from "@/utils/format";
 import { hasValidators } from "@/utils/poolView";
 import { cn } from "@/utils/cn";
 
@@ -82,7 +82,7 @@ export const PositionPanel = observer(() => {
     : [
         ["You put in", <Quanta value={account.principalBasis} />],
         ["Rewards", <Quanta value={account.rewards} />],
-        ...(account.loss > 0n
+        ...(account.loss > ROUNDING
           ? ([
               ["Below what you put in", <Quanta value={account.loss} />],
             ] as const)

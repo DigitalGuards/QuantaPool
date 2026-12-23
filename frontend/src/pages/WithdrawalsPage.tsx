@@ -11,7 +11,7 @@ import { Rows } from "@/components/Rows";
 import { QueueScene } from "@/components/scenes/Scenes";
 import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
-import { formatAmount } from "@/utils/format";
+import { formatAmount, withoutRounding } from "@/utils/format";
 import { AMOUNT_FORMAT_HINT, readTypedAmount } from "@/utils/amountInput";
 import { MAX_NATIVE_REQUEST } from "@/utils/nativePosition";
 import { cn } from "@/utils/cn";
@@ -73,14 +73,17 @@ const RequestCard = observer(() => {
   const request = poolStore.withdrawals[0];
   const typed = readTypedAmount(amount);
   const parsed = typed.value;
-  const available = kind === "rewards" ? account.rewards : account.qrlValue;
+  const held = kind === "rewards" ? account.rewards : account.qrlValue;
+  const available = withoutRounding(held);
   const error = typed.unreadable
     ? AMOUNT_FORMAT_HINT
     : parsed !== null && parsed > available
       ? `You have ${formatAmount(available)} ${NATIVE_UNIT} here`
       : null;
   const canRequest = poolStore.normalOpen && account.hasPosition && !request;
-  const send = async (full: boolean) => {
+  const send = async (all: boolean) => {
+    // The whole amount, typed or picked with Max, leaves nothing behind.
+    const full = all || (parsed !== null && parsed >= held);
     const ok =
       kind === "rewards"
         ? await poolStore.requestRewards(typed.text, full)
