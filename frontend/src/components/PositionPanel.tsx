@@ -71,7 +71,7 @@ export const PositionPanel = observer(() => {
     pool = poolStore.pool;
   if (!account) return null;
   const recovering = !!pool?.recovering;
-  // A first deposit that has not started: show it, there is no value yet.
+  // A first deposit that has not joined yet: show it, there is no value yet.
   const waiting = !recovering && !account.hasPosition && account.pending > 0n;
   const rows: (readonly [string, React.ReactNode])[] = recovering
     ? [

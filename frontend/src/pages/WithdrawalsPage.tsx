@@ -331,8 +331,8 @@ const RecoveryCard = observer(() => {
   );
 });
 
-/** Deposits that have not started can go straight back. */
-const PendingDeposits = observer(() => {
+/** Deposits that have not joined the pool can go straight back. */
+const PendingDeposits = observer(({ card }: { card?: boolean }) => {
   const { poolStore } = useStore();
   const [depositId, setDepositId] = useState("");
   const account = poolStore.account,
@@ -340,12 +340,19 @@ const PendingDeposits = observer(() => {
   if (!account || account.pending === 0n) return null;
   const open = poolStore.canTransact && pool?.stage === 0n;
   return (
-    <section aria-labelledby="pending-title" className="shell">
+    <section
+      aria-labelledby="pending-title"
+      className={card ? "surface rounded-[24px] p-6 sm:p-8" : "shell"}
+    >
       <h2
         id="pending-title"
-        className="text-[1.5rem] font-semibold leading-tight sm:text-[1.875rem]"
+        className={
+          card
+            ? "text-xl font-semibold"
+            : "text-[1.5rem] font-semibold leading-tight sm:text-[1.875rem]"
+        }
       >
-        Deposits that have not started
+        Take back a deposit
       </h2>
       <p className="mt-2 max-w-2xl text-muted-foreground">
         <Quanta value={account.pending} /> is waiting for the next checkpoint.
@@ -458,6 +465,11 @@ export const WithdrawalsPage = observer(() => {
         <Explain />
       </div>
     );
+  // Nothing to withdraw yet: the refund is what this wallet came for.
+  const onlyWaiting =
+    account.pending > 0n &&
+    !account.hasPosition &&
+    poolStore.withdrawals.length === 0;
   return (
     <div className="space-y-16 pb-24 sm:space-y-20">
       <div className="hero">
@@ -468,13 +480,17 @@ export const WithdrawalsPage = observer(() => {
           <div className="mt-6 grid items-start gap-6 [grid-template-columns:minmax(0,1fr)] lg:[grid-template-columns:minmax(0,1.1fr)_minmax(0,1fr)]">
             <div className="space-y-6">
               <RecoveryCard />
-              {!pool?.recovering && pool?.poolStatus !== 2n && <RequestCard />}
+              {onlyWaiting ? (
+                <PendingDeposits card />
+              ) : (
+                !pool?.recovering && pool?.poolStatus !== 2n && <RequestCard />
+              )}
             </div>
             <ClaimPanel />
           </div>
         </div>
       </div>
-      <PendingDeposits />
+      {!onlyWaiting && <PendingDeposits />}
       {!pool?.recovering && <Explain />}
     </div>
   );

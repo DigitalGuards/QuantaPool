@@ -13,7 +13,7 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
   "/withdrawals": {
     title: "Withdraw and Claim | QuantaPool",
     description:
-      "Take out your stake or rewards, claim what is ready and take back a deposit that has not started.",
+      "Take out your stake or rewards, claim what is ready and take back a deposit that has not joined yet.",
   },
   "/stats": {
     title: "The Pool in Numbers | QuantaPool",

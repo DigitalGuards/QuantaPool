@@ -66,7 +66,7 @@ const NextValidator = observer(({ drops }: { drops: boolean }) => {
             <span className="font-numeric mt-0.5 block text-muted-foreground">
               {inLine > 0n
                 ? requestsInLine(inLine)
-                : `${formatAmount(pool.freeCash + pool.pendingTotal, 18, 0)} ready in the pool`}
+                : `${formatAmount(pool.freeCash + pool.pendingTotal, 18, 0)} waiting in the pool`}
             </span>
           </>
         ) : (
