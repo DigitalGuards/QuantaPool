@@ -73,7 +73,9 @@ async function main() {
     const verifier = L.contract('NativeFinalityVerifier', address);
     for (;;) {
         let result;
-        if (fs.existsSync(pauseFile)) result = { action: 'paused' };
+        // A pause older than 15 minutes is a checkpoint run that was killed; finality must not stall for it.
+        const paused = fs.existsSync(pauseFile) && Date.now() - fs.statSync(pauseFile).mtimeMs < 15 * 60 * 1000;
+        if (paused) result = { action: 'paused' };
         else {
             try { result = await step(verifier, address); }
             catch (error) { result = { action: 'error', error: error.message.slice(0, 300) }; L.signer('keeper').nonce = null; }

@@ -40,6 +40,7 @@ image() {
 
 genesis() {
   : "${QRYSM_SOURCE:?}"
+  refuse_other_chain
   [ -e "$C/gen/data/metadata/genesis.ssz" ] && { echo "genesis exists in $C"; exit 1; }
   mkdir -p "$C/gen/data"
   GT=$(( $(date +%s) + ${GENESIS_IN:-180} ))
@@ -70,7 +71,12 @@ PY
   echo "genesis time $GT ($(date -d @"$GT" +%T))" | tee "$C/genesis-time.txt"
 }
 
-up() { docker compose -f "$C/docker-compose.yml" up -d; }
+# One private chain per machine: the containers and loopback ports are fixed.
+refuse_other_chain() {
+  OWNER=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' qplife-el 2>/dev/null || true)
+  [ -z "$OWNER" ] || [ "$OWNER" = "$C" ] || { echo "a private chain from $OWNER is running; stop it first"; exit 1; }
+}
+up() { refuse_other_chain; docker compose -f "$C/docker-compose.yml" up -d; }
 
 pool_vc() {
   K=$S/chain/$1; [ -d "$K/qrysm-wallet" ] || docker run --rm --network none --user "$UGID" -v "$K:/vk" $VC_IMAGE accounts import --accept-terms-of-use \

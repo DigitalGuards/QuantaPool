@@ -44,6 +44,8 @@ async function waitCovered() {
     const previous = snapshots === 0 ? Number(await portfolio.methods.initialSlot().call())
         : await portfolio.methods.latestSnapshot().call().then(v => Number(v.slot ?? v[0]));
     let slot = previous;
+    // Transactions from outside the journal (a wallet page) are covered by waiting past the head at start.
+    newest = Math.max(newest, Number(BigInt(await L.rpc('qrl_blockNumber'))));
     if (newest > 0) {
         const block = await L.rpc('qrl_getBlockByNumber', [`0x${newest.toString(16)}`, false]);
         slot = Math.max(slot, Math.floor((Number(BigInt(block.timestamp)) - L.network.genesisTime) / L.network.secondsPerSlot));
