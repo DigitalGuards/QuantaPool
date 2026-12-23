@@ -106,6 +106,7 @@ async function main() {
     else if (cmd === 'cancel') { data = pool.methods.cancelPending(arg).encodeABI(); label = `${name} cancelPending ${arg}`; }
     else if (cmd === 'withdraw') { data = pool.methods.requestWithdrawal(arg ? quanta(arg) : 2n ** 256n - 1n).encodeABI(); label = `${name} requestWithdrawal ${arg || 'all'}`; }
     else if (cmd === 'rewards') { data = pool.methods.requestRewards(arg ? quanta(arg) : 2n ** 256n - 1n).encodeABI(); label = `${name} requestRewards ${arg || 'all'}`; }
+    else if (cmd === 'cancel-request') { data = pool.methods.cancelRequest().encodeABI(); label = `${name} cancelRequest`; }
     else if (cmd === 'claim') { data = pool.methods.claim().encodeABI(); label = `${name} claim`; }
     else if (cmd === 'claim-fees') { data = pool.methods.claimFees().encodeABI(); label = 'claimFees'; }
     else throw new Error(`unknown command ${cmd}`);

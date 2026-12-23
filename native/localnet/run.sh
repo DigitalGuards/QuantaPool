@@ -68,14 +68,9 @@ if phase late; then
   done_ late; fi
 if phase admit2; then
   # L's 40,000 with the free cash left funds a second validator when the buffer allows.
-  cp_ --hold --admit --key validator2 --label admit2 || true
+  cp_ --hold --admit --key validator2 --label admit2
   $N/checkpoint.js --resume
-  if [ "$(pool funded)" -lt 2 ]; then
-    pool note "validator 2 not funded; L leaves so the FIFO scenario keeps its size"
-    pool withdraw L
-    cp_ --label L-leaves
-    pool claim-all L
-  fi
+  [ "$(pool funded)" -ge 2 ] || { pool note "validator 2 not funded, see the admission line above; stopping for a decision"; exit 1; }
   done_ admit2; fi
 if phase requests; then
   pool withdraw s03 1000

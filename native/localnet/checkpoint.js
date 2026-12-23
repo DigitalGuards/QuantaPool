@@ -39,9 +39,15 @@ async function waitCovered() {
         const r = JSON.parse(line);
         if (r.block && !['keeper', 'actor'].includes(r.actor)) newest = Math.max(newest, Number(r.block));
     }
-    if (newest === 0) return;
-    const block = await L.rpc('qrl_getBlockByNumber', [`0x${newest.toString(16)}`, false]);
-    const slot = Math.floor((Number(BigInt(block.timestamp)) - L.network.genesisTime) / L.network.secondsPerSlot);
+    const portfolio = L.contract('NativePortfolioVerifier');
+    const snapshots = Number(await portfolio.methods.snapshotId().call());
+    const previous = snapshots === 0 ? Number(await portfolio.methods.initialSlot().call())
+        : await portfolio.methods.latestSnapshot().call().then(v => Number(v.slot ?? v[0]));
+    let slot = previous;
+    if (newest > 0) {
+        const block = await L.rpc('qrl_getBlockByNumber', [`0x${newest.toString(16)}`, false]);
+        slot = Math.max(slot, Math.floor((Number(BigInt(block.timestamp)) - L.network.genesisTime) / L.network.secondsPerSlot));
+    }
     const finality = L.contract('NativeFinalityVerifier');
     for (let i = 0; Number(await finality.methods.finalizedSlot().call()) <= slot; i++) {
         if (i === 0) L.log(`waiting for verified finality past slot ${slot} (block ${newest})`);

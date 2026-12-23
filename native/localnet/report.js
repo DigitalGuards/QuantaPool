@@ -68,10 +68,11 @@ async function main() {
         const principal = p.deposited - p.refunded + p.adopted;
         const value = await pool.methods.positionValue(L.address(n)).call();
         const claimable = await pool.methods.claimable(L.address(n)).call();
-        const reward = p.claimed + BigInt(value) + BigInt(claimable) - principal;
+        const stillPending = BigInt((await pool.methods.getPosition(L.address(n)).call()).pending);
+        const reward = p.claimed + BigInt(value) + BigInt(claimable) + stillPending - principal;
         const expected = start - r.sent - r.gas + p.claimed + p.refunded + p.fees + r.tips;
         table.push({ name: n, address: L.address(n), deposited: p.deposited, refunded: p.refunded, operatorCapital: p.adopted,
-            reservedGross: p.reservedGross, fee: p.fee, paidOut: p.claimed + p.fees, stillInPool: BigInt(value), claimable: BigInt(claimable),
+            reservedGross: p.reservedGross, fee: p.fee, paidOut: p.claimed + p.fees, stillInPool: BigInt(value), claimable: BigInt(claimable), pending: stillPending,
             reward: n === 'fee' ? 0n : reward, gas: r.gas, txs: r.txs, reverted: r.reverted, tips: r.tips,
             balanceStart: start, balanceNow: now, balanceCheck: now === expected ? 'exact' : `off by ${now - expected}` });
         if (n !== 'fee') { totals.principal += principal; totals.paid += p.claimed; totals.reward += (n === 'fee' ? 0n : reward); totals.fee += p.fee; }
@@ -102,7 +103,7 @@ async function main() {
         table: table.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'bigint' ? v.toString() : v]))) };
     fs.writeFileSync(path.join(L.runDir, `report-${latest}.json`), `${JSON.stringify(result, null, 1)}\n`);
     const lines = ['| Staker | Deposited | Refunded | Reward (net) | Fee | Paid out | Still in pool | Gas | Txs | Balance check |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|---|'];
-    for (const r of table) lines.push(`| ${r.name} | ${fmt(r.deposited + r.operatorCapital)} | ${fmt(r.refunded)} | ${fmt(r.reward)} | ${fmt(r.fee)} | ${fmt(r.paidOut)} | ${fmt(r.stillInPool + r.claimable)} | ${fmt(r.gas)} | ${r.txs}${r.reverted ? ` (${r.reverted} reverted)` : ''} | ${r.balanceCheck} |`);
+    for (const r of table) lines.push(`| ${r.name} | ${fmt(r.deposited + r.operatorCapital)} | ${fmt(r.refunded)} | ${fmt(r.reward)} | ${fmt(r.fee)} | ${fmt(r.paidOut)} | ${fmt(r.stillInPool + r.claimable + r.pending)} | ${fmt(r.gas)} | ${r.txs}${r.reverted ? ` (${r.reverted} reverted)` : ''} | ${r.balanceCheck} |`);
     lines.push('', `Identity: pool cash ${fmt(cash)} + validator balances ${fmt(live)} + top-ups in flight ${fmt(inFlight)} = ${fmt(cash + live + inFlight)}; ledger (risk assets, pending, claim reserve, fee reserve, orphan cash) ${fmt(ledger)}; consensus income of the funded validators (withdrawals to the pool plus live balances less 40,000 each) ${fmt(income)}; net rewards plus fees ${fmt(recognised)}.`);
     lines.push(`Validators: ${validators.map(v => `${v.index} ${v.status} ${fmt(v.balance)}`).join('; ') || 'none'}.`);
     lines.push(`Pool cash ${fmt(cash)}; native withdrawals to the pool ${fmt(poolWithdrawals)} (${withdrawalBlocks.length}); funded validators ${funded.map(f => `${f.index}@${f.block}`).join(', ') || 'none'}; fees reserved ${fmt(status.feeReserve)}, paid ${fmt(status.totalFeesPaid)}.`);
