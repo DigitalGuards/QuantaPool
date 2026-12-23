@@ -40,30 +40,50 @@ function drop(x: number, y: number, r: number): string {
   return `M${n(x)} ${n(y - r * 1.95)}c${n(r * 0.58)} ${n(r * 0.78)} ${n(r)} ${n(r * 1.32)} ${n(r)} ${n(r * 1.95)}a${n(r)} ${n(r)} 0 0 1 ${n(-2 * r)} 0c0-${n(r * 0.63)} ${n(r * 0.42)}-${n(r * 1.17)} ${n(r)}-${n(r * 1.95)}z`;
 }
 
+/** The omega of the logo, a little below the middle of the round part. */
+function Omega({
+  x,
+  y,
+  r,
+  color,
+}: {
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+}) {
+  const scale = r / 15.4;
+  return (
+    <path
+      d={MARK_OMEGA}
+      transform={`translate(${(x - 32 * scale).toFixed(2)} ${(y - 35.8 * scale).toFixed(2)}) scale(${scale.toFixed(3)})`}
+      fill="none"
+      stroke={color}
+      strokeWidth="3.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  );
+}
+
+/** A droplet of Quanta. */
 function Drop({
   x,
   y,
   r,
   fill,
-  className,
+  omega = "#fff",
 }: {
   x: number;
   y: number;
   r: number;
   fill: string;
-  className?: string;
+  omega?: string;
 }) {
   return (
-    <g className={className}>
+    <g>
       <path d={drop(x, y, r)} fill={fill} />
-      <path
-        d={`M${(x - r * 0.55).toFixed(1)} ${(y + r * 0.1).toFixed(1)}a${(r * 0.62).toFixed(1)} ${(r * 0.62).toFixed(1)} 0 0 1 ${(r * 0.18).toFixed(1)}-${(r * 0.62).toFixed(1)}`}
-        fill="none"
-        stroke="#fff"
-        strokeOpacity="0.8"
-        strokeWidth={Math.max(2, r * 0.16)}
-        strokeLinecap="round"
-      />
+      <Omega x={x} y={y} r={r} color={omega} />
     </g>
   );
 }
@@ -102,20 +122,20 @@ export function PoolingScene({ className }: { className?: string }) {
       <Amount x={112} y={24}>
         10,000
       </Amount>
-      <Drop x={222} y={132} r={29} fill={url("d")} />
+      <Drop x={222} y={132} r={30} fill={url("d")} />
       <Amount x={222} y={64}>
         5,000
       </Amount>
-      <Drop x={306} y={106} r={17} fill={url("d")} />
-      <Amount x={306} y={62}>
+      <Drop x={306} y={106} r={21} fill={url("d")} />
+      <Amount x={306} y={54}>
         900
       </Amount>
-      <Drop x={366} y={146} r={12} fill={url("d")} />
-      <Amount x={366} y={112}>
+      <Drop x={370} y={150} r={17} fill={url("d")} />
+      <Amount x={370} y={106}>
         250
       </Amount>
-      <Drop x={424} y={112} r={8} fill={url("d")} />
-      <Amount x={424} y={86}>
+      <Drop x={430} y={112} r={13.5} fill={url("d")} />
+      <Amount x={430} y={76}>
         25
       </Amount>
       <path
@@ -160,16 +180,7 @@ export function ValidatorScene({ className }: { className?: string }) {
           />
         </g>
       ))}
-      <path d={drop(152, 196, 80)} fill={url("d")} />
-      <path
-        d={MARK_OMEGA}
-        transform="translate(-30.9 -4) scale(5.714)"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="3.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <Drop x={152} y={196} r={80} fill={url("d")} />
     </svg>
   );
 }
@@ -247,7 +258,7 @@ export function QueueScene({ className }: { className?: string }) {
         strokeWidth="5"
       />
       <circle cx="126" cy="163" r="5" fill="var(--orbit-2)" />
-      <Drop x={88} y={84} r={15} fill={url("d")} />
+      <Drop x={88} y={84} r={16} fill={url("d")} />
       {people.map(({ x, label, you }) => (
         <g key={label}>
           <rect
@@ -263,8 +274,9 @@ export function QueueScene({ className }: { className?: string }) {
           <Drop
             x={x + 4}
             y={146}
-            r={14}
+            r={16}
             fill={you ? url("d") : "hsl(var(--input))"}
+            omega={you ? "#fff" : "hsl(var(--card))"}
           />
           <Amount x={x + 4} y={184}>
             {label}
