@@ -23,7 +23,7 @@ services:
         --syncmode=full --gcmode=archive --nodiscover --maxpeers=0 --port=30303 --cache=1024
         --rpc.gascap=200000000 --rpc.txfeecap=0
     volumes: [./network-configs:/network-configs:ro, ./jwt:/jwt:ro, ./data/el:/data]
-    cpuset: "2-3"
+    cpus: 2
     mem_limit: 3g
     memswap_limit: 3g
     logging: { driver: json-file, options: { max-size: "100m", max-file: "5" } }
@@ -40,7 +40,7 @@ services:
       --verbosity=info, --slots-per-archive-point=32, --enable-debug-rpc-endpoints=true, --suggested-fee-recipient=@RELAY@,
       --chain-config-file=/network-configs/config.yaml, --genesis-state=/network-configs/genesis.ssz]
     volumes: [./network-configs:/network-configs:ro, ./jwt:/jwt:ro, ./data/cl:/data]
-    cpuset: "3-4"
+    cpus: 2
     mem_limit: 2g
     memswap_limit: 2g
     logging: { driver: json-file, options: { max-size: "100m", max-file: "5" } }
@@ -54,7 +54,7 @@ services:
       --beacon-rpc-provider=cl:4000, --beacon-rest-api-provider=http://cl:3500, --graffiti=qplife-genesis,
       --wallet-dir=/validator-keys/qrysm-wallet, --wallet-password-file=/validator-keys/password.txt]
     volumes: [./network-configs:/network-configs:ro, ./validator-keys:/validator-keys]
-    cpuset: "4"
+    cpus: 1
     mem_limit: 768m
     memswap_limit: 768m
     logging: { driver: json-file, options: { max-size: "50m", max-file: "3" } }

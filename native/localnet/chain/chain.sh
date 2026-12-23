@@ -30,7 +30,7 @@ image() {
   git -C "$GO_QRL_SOURCE" archive e5709759 | tar -x -C "$B/src"
   (cd "$B/src" && patch -p1 < "$HERE/gqrl-rootsig.patch")
   GO=golang:$(awk '/^go /{print $2; exit}' "$B/src/go.mod")-bookworm
-  flock /tmp/claude-heavy.lock nice -n 19 ionice -c3 docker run --rm --cpuset-cpus=2-5 --memory=6g --memory-swap=6g \
+  docker run --rm --cpus=4 --memory=6g --memory-swap=6g \
     -v qp-gomod:/go/pkg/mod -v qp-gobuild:/root/.cache/go-build -v "$B/src:/src:ro" -v "$B/out:/out" -w /src "$GO" \
     go build -p 4 -trimpath -buildvcs=false -o /out/gqrl ./cmd/gqrl
   printf 'FROM debian:bookworm-slim\nCOPY gqrl /usr/local/bin/gqrl\nENTRYPOINT ["gqrl"]\n' > "$B/out/Dockerfile"
@@ -46,7 +46,7 @@ genesis() {
   GT=$(( $(date +%s) + ${GENESIS_IN:-180} ))
   python3 "$HERE/genesis-values.py" "$S/chain/accounts.json" "$C/gen/values.env" "$GT"
   chmod 600 "$C/gen/values.env"
-  run() { docker run --rm --network none --cpuset-cpus=2-5 --memory=3g --memory-swap=3g --user "$UGID" -v "$C/gen/data:/data" \
+  run() { docker run --rm --network none --cpus=4 --memory=3g --memory-swap=3g --user "$UGID" -v "$C/gen/data:/data" \
     -v "$C/gen/values.env:/config/values.env:ro" "$GEN_IMAGE" "$@"; }
   run el > "$C/gen/gen-el.log" 2>&1
   python3 "$HERE/install-deposit-runtime.py" "$C/gen/data/metadata/genesis.json" "$QRYSM_SOURCE/contracts/deposit/bytecode.bin" $DEPOSIT_RUNTIME_SHA256
