@@ -13,13 +13,13 @@ GO_QRL_SOURCE=/path/to/go-qrl-e5709759 \
 native/localnet/run.sh
 ```
 
-The state folder holds accounts, chain data, logs, the transaction journal (`run/transactions.jsonl`) and every checkpoint summary (`run/checkpoints.jsonl`). The runner marks each finished phase in `run/phases/`, so a rerun continues after the last finished phase. Contracts must be compiled first with the pinned compiler (`npm run compile`). The beacon, validator and genesis-generator images are local builds of Qrysm `4224177a` and genesis-generator `463406f`; `chain/chain.sh` names their tags.
+The state folder holds accounts, chain data, logs, the transaction journal (`run/transactions.jsonl`) and every checkpoint summary (`run/checkpoints.jsonl`). The runner marks every step that changes the chain in `run/steps/` once it is confirmed, so a rerun after a crash continues with the next step. A crash between a transaction and its mark can repeat that one step; the accounts hold too little for a second large deposit, so the run then stops with a clear message. A phase that is complete is marked in `run/phases/`. Contracts must be compiled first with the pinned compiler (`npm run compile`); the runner builds its Go helper itself. The beacon, validator and genesis-generator images are local builds of Qrysm `4224177a` and genesis-generator `463406f`; `chain/chain.sh` names their tags.
 
 Single steps:
 
 | Script | Does |
 | --- | --- |
-| `chain/chain.sh image\|genesis\|up\|pool-vc NAME` | fixture gqrl image, genesis with the throwaway premine, clients, a validator client for one pool key |
+| `chain/chain.sh image\|genesis\|up\|down\|pool-vc NAME` | fixture gqrl image, genesis with the throwaway premine, clients, removal of the containers (chain data stays), a validator client for one pool key |
 | `deploy.js` | the five-contract graph in the order of `scripts/deploy-rc1.js`, bootstrapped from the private chain's finalized state |
 | `prepare.js [KEY]` | new validator key and the operator's 2,000 Quanta preparation through the gate |
 | `finality-keeper.js` | sync-committee certificates (86 of 128 seats) for every new finalized slot |

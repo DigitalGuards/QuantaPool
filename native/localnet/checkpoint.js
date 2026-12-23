@@ -163,7 +163,7 @@ async function admitValidator(index, slot, validatorWitness, key) {
     fs.writeFileSync(path.join(L.runDir, `${key}-public-exit.json`), `${JSON.stringify({ ...exit, exportedAt: new Date().toISOString(), finalizedSlot: slot })}\n`);
     const data = gate.methods.admitAndFundValidator(witness(validatorWitness), keys.topup, exit.signature).encodeABI();
     const failure = await L.preflight('actor', d.addresses.NativeValidatorGate, data);
-    if (failure) { L.milestone(`admission preflight at finalized ${slot} REVERTS (read-only qrl_call): ${failure}`); return { failure }; }
+    if (failure) { L.milestone(`admission preflight at finalized ${slot} REVERTS (read-only qrl_call): ${failure}`); throw new Error(`validator ${index} not funded: ${failure}`); }
     const r = await L.send('admitAndFundValidator', 'actor', { to: d.addresses.NativeValidatorGate, data, gas: 15_000_000n });
     L.milestone(`(c) validator ${index} admitted and funded: tx ${r.hash} block ${r.block} gas ${r.gasUsed}; 2,000 operator capital adopted, 38,000 Quanta sent from the pool to the canonical deposit contract; public epoch-0 exit stored (run/${key}-public-exit.json)`);
     return r;

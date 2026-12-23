@@ -57,6 +57,7 @@ let chainChecked = false;
 async function checkChain() {
     if (chainChecked) return;
     assert.equal(BigInt(await rpc('qrl_chainId')), BigInt(network.chainId));
+    assert(network.executionGenesisHash, 'network.json has no genesis hash: start the chain with chain.sh up');
     const genesis = await rpc('qrl_getBlockByNumber', ['0x0', false]);
     assert.equal(genesis.hash.toLowerCase(), network.executionGenesisHash.toLowerCase());
     chainChecked = true;

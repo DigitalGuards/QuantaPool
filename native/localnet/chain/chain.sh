@@ -3,6 +3,7 @@
 #   chain.sh image     build the local fixture gqrl image from GO_QRL_SOURCE (go-qrl e5709759) + gqrl-rootsig.patch
 #   chain.sh genesis   genesis with the throwaway premine of $QP_LOCALNET_STATE/chain/accounts.json
 #   chain.sh up        start EL, beacon and the 64 genesis validators
+#   chain.sh down      remove this folder's containers, keep the chain data
 #   chain.sh pool-vc NAME   start a validator client for the pool key in chain/NAME
 # Environment: QP_LOCALNET_STATE (state folder, 0700), QRYSM_SOURCE (Qrysm 4224177a checkout,
 # for the canonical deposit bytecode), GO_QRL_SOURCE (for `image`), NET (default net).
@@ -76,7 +77,31 @@ refuse_other_chain() {
   OWNER=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' qplife-el 2>/dev/null || true)
   [ -z "$OWNER" ] || [ "$OWNER" = "$C" ] || { echo "a private chain from $OWNER is running; stop it first"; exit 1; }
 }
-up() { refuse_other_chain; docker compose -f "$C/docker-compose.yml" up -d; }
+up() { refuse_other_chain; docker compose -f "$C/docker-compose.yml" up -d; record_genesis; }
+# Removes the containers of this state folder; the chain data stays in it.
+down() { refuse_other_chain; docker ps -aq --filter "label=com.docker.compose.project.working_dir=$C" | xargs -r docker rm -f; }
+
+# Binds every later transaction to this chain: block 0 as the client serves it.
+record_genesis() {
+  python3 - "$S/network.json" <<'PY'
+import json, sys, time, urllib.request
+path = sys.argv[1]
+network = json.load(open(path))
+body = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'qrl_getBlockByNumber', 'params': ['0x0', False]}).encode()
+for attempt in range(60):
+    try:
+        request = urllib.request.Request(network['rpc'], body, {'content-type': 'application/json'})
+        found = json.load(urllib.request.urlopen(request, timeout=5))['result']['hash']
+        break
+    except (OSError, KeyError, TypeError, ValueError):
+        time.sleep(2)
+else:
+    sys.exit('the execution client did not answer')
+if network.setdefault('executionGenesisHash', found) != found:
+    sys.exit(f'block 0 is {found}, network.json names another chain')
+json.dump(network, open(path, 'w'), indent=1)
+PY
+}
 
 pool_vc() {
   K=$S/chain/$1; [ -d "$K/qrysm-wallet" ] || docker run --rm --network none --user "$UGID" -v "$K:/vk" $VC_IMAGE accounts import --accept-terms-of-use \
@@ -90,6 +115,7 @@ case "${1:-}" in
   image) image ;;
   genesis) genesis ;;
   up) up ;;
+  down) down ;;
   pool-vc) pool_vc "${2:?key folder name}" ;;
-  *) echo "usage: chain.sh image|genesis|up|pool-vc NAME"; exit 2 ;;
+  *) echo "usage: chain.sh image|genesis|up|down|pool-vc NAME"; exit 2 ;;
 esac
