@@ -6,23 +6,24 @@ import { Quanta } from "@/components/Quanta";
 import { Rows } from "@/components/Rows";
 import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
-import { formatAmount } from "@/utils/format";
+import { formatHeld, ROUNDING } from "@/utils/format";
+import { hasValidators } from "@/utils/poolView";
 import { cn } from "@/utils/cn";
 
 const STEPS = [
   { label: "Deposited", icon: Check },
   { label: "Next checkpoint", icon: Hourglass },
-  { label: "Earning", icon: Droplet },
+  { label: "In the pool", icon: Droplet },
 ] as const;
 
-/** The way of a new deposit: paid in, waiting for a checkpoint, earning. */
+/** The way of a new deposit: paid in, waiting for a checkpoint, in the pool. */
 const DepositSteps = observer(
   ({ pending, only }: { pending: bigint; only: boolean }) => {
     return (
       <div className="mt-5 rounded-2xl bg-white/8 p-4">
         <p className="text-sm">
           {only ? (
-            "Not started yet. You can take it back until it does."
+            "Not in the pool yet. You can take it back until it is."
           ) : (
             <>
               <Quanta value={pending} /> on its way in. You can take it back
@@ -70,7 +71,7 @@ export const PositionPanel = observer(() => {
     pool = poolStore.pool;
   if (!account) return null;
   const recovering = !!pool?.recovering;
-  // A first deposit that has not started: show it, there is no value yet.
+  // A first deposit that has not joined yet: show it, there is no value yet.
   const waiting = !recovering && !account.hasPosition && account.pending > 0n;
   const rows: (readonly [string, React.ReactNode])[] = recovering
     ? [
@@ -81,7 +82,7 @@ export const PositionPanel = observer(() => {
     : [
         ["You put in", <Quanta value={account.principalBasis} />],
         ["Rewards", <Quanta value={account.rewards} />],
-        ...(account.loss > 0n
+        ...(account.loss > ROUNDING
           ? ([
               ["Below what you put in", <Quanta value={account.loss} />],
             ] as const)
@@ -103,7 +104,7 @@ export const PositionPanel = observer(() => {
             : "Your stake"}
       </h2>
       <p className="font-numeric mt-2 break-all text-[2.75rem] font-semibold leading-none tracking-tight sm:text-[3.25rem]">
-        {formatAmount(
+        {formatHeld(
           recovering
             ? account.recoveryClaimable
             : waiting
@@ -120,7 +121,7 @@ export const PositionPanel = observer(() => {
         <Button asChild variant="onPanel">
           <Link to="/withdrawals">
             {toClaim > 0n
-              ? `Claim ${formatAmount(toClaim)}`
+              ? `Claim ${formatHeld(toClaim)}`
               : waiting
                 ? "Take it back"
                 : "Withdraw or claim"}
@@ -137,8 +138,10 @@ export const PositionPanel = observer(() => {
         {recovering
           ? "Your share was fixed when the pool closed. More can follow when validators return their stake."
           : waiting
-            ? "It starts earning after the next checkpoint. After that you take it out through the withdrawal line."
-            : `Value at the last checkpoint${pool ? `, block ${pool.lastCheckpointBlock.toLocaleString("en-US")}` : ""}. It can go down after validator losses.`}
+            ? "It joins the pool after the next checkpoint. After that you take it out through the withdrawal line."
+            : pool && !hasValidators(pool)
+              ? "No validator runs yet, so nothing is earned for now."
+              : `Value at the last checkpoint${pool ? `, block ${pool.lastCheckpointBlock.toLocaleString("en-US")}` : ""}${account.rewards > 0n ? ", before the 10% fee on rewards" : ""}. It can go down after validator losses.`}
       </p>
     </section>
   );

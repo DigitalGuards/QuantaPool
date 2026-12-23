@@ -1,8 +1,9 @@
 import { useId } from "react";
+import { MARK_OMEGA } from "@/utils/mark";
 
 /*
- * The four pictures of the explanation. They share the droplet, the orbit and
- * the water of the logo. Amounts in them are examples and say so in the text.
+ * The four pictures of the explanation. They share the droplet of the logo and
+ * the water of the page. Amounts in them are examples and say so in the text.
  */
 
 function useIds() {
@@ -136,15 +137,7 @@ export function ValidatorScene({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 520 330" aria-hidden className={className}>
       <Defs name={name} />
-      <defs>
-        <clipPath id={name("b")}>
-          <rect x="-160" y="-80" width="320" height="80" />
-        </clipPath>
-        <clipPath id={name("f")}>
-          <rect x="-160" y="0" width="320" height="80" />
-        </clipPath>
-      </defs>
-      <path d="M250 196h280" stroke="var(--orbit-1)" strokeWidth="7" />
+      <path d="M200 196h330" stroke="var(--orbit-1)" strokeWidth="7" />
       {[338, 430, 522].map((x, index) => (
         <g key={x}>
           <rect
@@ -167,36 +160,16 @@ export function ValidatorScene({ className }: { className?: string }) {
           />
         </g>
       ))}
-      <g transform="translate(152 200) rotate(-18)">
-        <ellipse
-          rx="122"
-          ry="43"
-          fill="none"
-          stroke={url("o")}
-          strokeWidth="7"
-          opacity="0.55"
-          clipPath={url("b")}
-        />
-      </g>
-      <Drop x={152} y={196} r={80} fill={url("d")} />
-      <g transform="translate(152 200) rotate(-18)">
-        <ellipse
-          rx="122"
-          ry="43"
-          fill="none"
-          stroke={url("o")}
-          strokeWidth="8.5"
-          clipPath={url("f")}
-        />
-        <circle
-          cx="70"
-          cy="35"
-          r="13"
-          fill="var(--orbit-2)"
-          stroke="#fff"
-          strokeWidth="5"
-        />
-      </g>
+      <path d={drop(152, 196, 80)} fill={url("d")} />
+      <path
+        d={MARK_OMEGA}
+        transform="translate(-30.9 -4) scale(5.714)"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

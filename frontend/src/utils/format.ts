@@ -37,6 +37,19 @@ export function parseUnits(value: string, decimals = 18): bigint {
   );
 }
 
+/** Base units that come from the contract rounding down, never from a loss. */
+export const ROUNDING = 1000n;
+const SHOWN_STEP = 10n ** 14n;
+
+/**
+ * The pool values a new deposit one base unit lower, so 2,500.5 would read as
+ * 2,500.4999. An amount this close below a shown step is taken as that step.
+ */
+export function withoutRounding(value: bigint): bigint {
+  const step = ((value + ROUNDING) / SHOWN_STEP) * SHOWN_STEP;
+  return step > value ? step : value;
+}
+
 /** Human-friendly display: thousands separators, fraction truncated. */
 export function formatAmount(
   value: bigint,
@@ -51,6 +64,11 @@ export function formatAmount(
   const fraction = fractionDigits.slice(0, maxFraction).replace(/0+$/, "");
   const grouped = whole.toLocaleString("en-US");
   return `${negative ? "-" : ""}${grouped}${fraction ? `.${fraction}` : ""}`;
+}
+
+/** An amount the pool keeps for someone. Wallet balances and limits stay exact. */
+export function formatHeld(value: bigint): string {
+  return formatAmount(withoutRounding(value));
 }
 
 /** Basis points as an exact percentage string, for example 1000 becomes "10%". */

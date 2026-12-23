@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  hasValidators,
   missingForValidator,
   poolParts,
   validatorProgress,
@@ -71,4 +72,15 @@ void test("depositing the number shown is enough", () => {
   const shown = wholeQuantaMissing(current);
   assert.equal(shown, 106n);
   assert.equal(starts((40_000n + shown) * Q, (40_000n + shown) * Q), true);
+});
+
+void test("nothing is earned while all stake is still cash", () => {
+  assert.equal(
+    hasValidators({ riskAssets: 40_250n * Q, freeCash: 40_250n * Q }),
+    false,
+  );
+  assert.equal(
+    hasValidators({ riskAssets: 42_250n * Q, freeCash: 2_250n * Q }),
+    true,
+  );
 });

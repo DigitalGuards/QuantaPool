@@ -27,7 +27,7 @@ export function Notice({
           tone === "warning" ? "text-brand" : "text-primary",
         )}
       />
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0 text-balance">{children}</div>
     </div>
   );
 }

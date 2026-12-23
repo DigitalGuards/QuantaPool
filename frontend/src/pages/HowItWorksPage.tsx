@@ -82,7 +82,7 @@ export function HowItWorksPage() {
           title="Your deposit joins the pool"
           text={[
             "Your wallet sends Quanta straight to the pool contract. It waits for the next checkpoint, and until then you can take it back in full.",
-            "From that checkpoint on it earns. You share in nothing that happened before it.",
+            "From that checkpoint on you share in rewards and losses, and in nothing that happened before it.",
           ]}
           scene={<PoolingScene className="w-full" />}
           tint="var(--tint-blue)"
@@ -174,7 +174,7 @@ export function HowItWorksPage() {
             <p>
               Withdrawals and reward requests share one line, first come first
               served. They are settled at a later checkpoint. A request that has
-              to wait keeps earning, and can lose value, until its cash is set
+              to wait still shares in rewards and losses until its cash is set
               aside.
             </p>
             <p>

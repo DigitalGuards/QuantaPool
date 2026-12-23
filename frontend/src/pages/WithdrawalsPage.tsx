@@ -11,7 +11,7 @@ import { Rows } from "@/components/Rows";
 import { QueueScene } from "@/components/scenes/Scenes";
 import { NATIVE_UNIT } from "@/config/networks";
 import { useStore } from "@/stores/store";
-import { formatAmount } from "@/utils/format";
+import { formatAmount, formatHeld, withoutRounding } from "@/utils/format";
 import { AMOUNT_FORMAT_HINT, readTypedAmount } from "@/utils/amountInput";
 import { MAX_NATIVE_REQUEST } from "@/utils/nativePosition";
 import { cn } from "@/utils/cn";
@@ -29,7 +29,7 @@ const Explain = observer(() => {
     ],
     [
       "Wait for your turn",
-      "The pool pays from its cash first. When that runs out, a validator has to stop, and no date can be given for that. Until your turn, your stake keeps earning and can still lose value.",
+      "The pool pays from its cash first. When that runs out, a validator has to stop, and no date can be given for that. Until your turn, your stake still shares in rewards and losses.",
     ],
     [
       "Claim it",
@@ -73,14 +73,17 @@ const RequestCard = observer(() => {
   const request = poolStore.withdrawals[0];
   const typed = readTypedAmount(amount);
   const parsed = typed.value;
-  const available = kind === "rewards" ? account.rewards : account.qrlValue;
+  const held = kind === "rewards" ? account.rewards : account.qrlValue;
+  const available = withoutRounding(held);
   const error = typed.unreadable
     ? AMOUNT_FORMAT_HINT
     : parsed !== null && parsed > available
       ? `You have ${formatAmount(available)} ${NATIVE_UNIT} here`
       : null;
   const canRequest = poolStore.normalOpen && account.hasPosition && !request;
-  const send = async (full: boolean) => {
+  const send = async (all: boolean) => {
+    // The whole amount, typed or picked with Max, leaves nothing behind.
+    const full = all || (parsed !== null && parsed >= held);
     const ok =
       kind === "rewards"
         ? await poolStore.requestRewards(typed.text, full)
@@ -143,8 +146,9 @@ const RequestCard = observer(() => {
         )}
         {!account.hasPosition && !request && (
           <Notice>
-            You have no stake that is earning yet, so there is nothing to take
-            out here.
+            {account.claimable > 0n
+              ? "Your whole stake is set aside. Claim it to get it in your wallet."
+              : "You have no stake in the pool, so there is nothing to take out here."}
           </Notice>
         )}
       </div>
@@ -167,7 +171,8 @@ const RequestCard = observer(() => {
       </div>
       <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
         The final value is set at a later checkpoint, when your Quanta is set
-        aside. There is no fixed waiting time.
+        aside. The 10% fee on rewards comes off then. There is no fixed waiting
+        time.
       </p>
     </section>
   );
@@ -188,7 +193,7 @@ const ClaimPanel = observer(() => {
         Ready to claim
       </h2>
       <p className="font-numeric mt-2 break-all text-[2.75rem] font-semibold leading-none tracking-tight">
-        {formatAmount(account.claimable)}
+        {formatHeld(account.claimable)}
       </p>
       <p className="mt-2 text-white/90">{NATIVE_UNIT}</p>
       <Button
@@ -231,12 +236,15 @@ const ClaimPanel = observer(() => {
                         {(request.id - pool.queueHead).toString()}
                       </span>,
                     ],
+                    ["Ready in the pool", <Quanta value={pool.freeCash} />],
                   ] as const)
                 : []),
             ]}
           />
           <p className="mt-2 text-sm leading-relaxed text-white/90">
-            It keeps earning, and can lose value, until it is set aside.
+            The line is paid from the cash in the pool. When that is short, a
+            validator has to stop first. Your request still shares in rewards
+            and losses until it is set aside.
           </p>
           <button
             type="button"
@@ -326,8 +334,8 @@ const RecoveryCard = observer(() => {
   );
 });
 
-/** Deposits that have not started can go straight back. */
-const PendingDeposits = observer(() => {
+/** Deposits that have not joined the pool can go straight back. */
+const PendingDeposits = observer(({ card }: { card?: boolean }) => {
   const { poolStore } = useStore();
   const [depositId, setDepositId] = useState("");
   const account = poolStore.account,
@@ -335,12 +343,19 @@ const PendingDeposits = observer(() => {
   if (!account || account.pending === 0n) return null;
   const open = poolStore.canTransact && pool?.stage === 0n;
   return (
-    <section aria-labelledby="pending-title" className="shell">
+    <section
+      aria-labelledby="pending-title"
+      className={card ? "surface rounded-[24px] p-6 sm:p-8" : "shell"}
+    >
       <h2
         id="pending-title"
-        className="text-[1.5rem] font-semibold leading-tight sm:text-[1.875rem]"
+        className={
+          card
+            ? "text-xl font-semibold"
+            : "text-[1.5rem] font-semibold leading-tight sm:text-[1.875rem]"
+        }
       >
-        Deposits that have not started
+        Take back a deposit
       </h2>
       <p className="mt-2 max-w-2xl text-muted-foreground">
         <Quanta value={account.pending} /> is waiting for the next checkpoint.
@@ -453,6 +468,14 @@ export const WithdrawalsPage = observer(() => {
         <Explain />
       </div>
     );
+  // Nothing to withdraw yet: the refund is what this wallet came for.
+  const onlyWaiting =
+    account.pending > 0n &&
+    !account.hasPosition &&
+    poolStore.withdrawals.length === 0;
+  const claimFirst =
+    !pool?.recovering &&
+    (account.claimable > 0n || poolStore.withdrawals.length > 0);
   return (
     <div className="space-y-16 pb-24 sm:space-y-20">
       <div className="hero">
@@ -461,15 +484,20 @@ export const WithdrawalsPage = observer(() => {
             {TITLE}
           </h1>
           <div className="mt-6 grid items-start gap-6 [grid-template-columns:minmax(0,1fr)] lg:[grid-template-columns:minmax(0,1.1fr)_minmax(0,1fr)]">
-            <div className="space-y-6">
+            {/* On a phone the claim comes first when there is one to make. */}
+            <div className={cn("space-y-6", claimFirst && "max-lg:order-last")}>
               <RecoveryCard />
-              {!pool?.recovering && pool?.poolStatus !== 2n && <RequestCard />}
+              {onlyWaiting ? (
+                <PendingDeposits card />
+              ) : (
+                !pool?.recovering && pool?.poolStatus !== 2n && <RequestCard />
+              )}
             </div>
             <ClaimPanel />
           </div>
         </div>
       </div>
-      <PendingDeposits />
+      {!onlyWaiting && <PendingDeposits />}
       {!pool?.recovering && <Explain />}
     </div>
   );

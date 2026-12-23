@@ -31,11 +31,11 @@ export function AmountInput({
     <div>
       <div className="field-amount rounded-2xl border border-input bg-background px-4 pb-3 pt-3 transition-[border-color,box-shadow] duration-150 sm:px-5">
         <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
-          <label htmlFor={id} className="font-medium">
+          <label htmlFor={id} className="whitespace-nowrap font-medium">
             {label}
           </label>
           {balance !== null && (
-            <span>
+            <span className="text-right">
               {balanceLabel}{" "}
               <span className="font-numeric text-foreground">
                 {formatAmount(balance)}

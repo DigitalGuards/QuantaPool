@@ -31,7 +31,7 @@ const ACTIVITY_META: Record<
     icon: ArrowUpFromLine,
   },
   admitted: {
-    label: "Deposit started earning",
+    label: "Deposit joined the pool",
     icon: ArrowDownToLine,
   },
   recovery: {

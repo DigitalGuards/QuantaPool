@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#030712"/>
-  <!-- droplet -->
-  <path d="M32 10c8 10.5 14 17.8 14 25.4C46 44.6 39.7 51 32 51s-14-6.4-14-15.6C18 27.8 24 20.5 32 10z"
-        fill="none" stroke="#f97316" stroke-width="3.5" stroke-linejoin="round"/>
-  <!-- quantum orbit -->
-  <ellipse cx="32" cy="36" rx="17" ry="6.5" fill="none" stroke="#4aafff" stroke-width="2.5" transform="rotate(-18 32 36)"/>
-  <circle cx="32" cy="36" r="3.5" fill="#f97316"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 6.5 48 48">
+  <defs>
+    <linearGradient id="d" x1="0" y1="0" x2=".35" y2="1"><stop stop-color="#ffab45"/><stop offset="1" stop-color="#e8540a"/></linearGradient>
+  </defs>
+  <path d="M32 10c8 10.5 14 17.8 14 25.4C46 44.6 39.7 51 32 51s-14-6.4-14-15.6C18 27.8 24 20.5 32 10z" fill="url(#d)" stroke="url(#d)" stroke-width="3.8" stroke-linejoin="round"/>
+  <path d="M25.34 43.98 L28.04 43.98 C28.85 43.98 27.86 42.18 27.41 41.1 A6.4 6.4 0 1 1 36.59 41.1 C36.14 42.18 35.15 43.98 35.96 43.98 L38.66 43.98" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
