@@ -38,13 +38,14 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
  * quantapool.io mirror (same build, same host) self-identifies as a duplicate.
  */
 export function RouteSeo() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
 
+  // The key is new on every tap, also on the link of the page itself.
   useEffect(() => {
     const target = hash ? document.getElementById(hash.slice(1)) : null;
     if (target) target.scrollIntoView({ behavior: "smooth" });
     else window.scrollTo(0, 0);
-  }, [pathname, hash]);
+  }, [pathname, hash, key]);
 
   useEffect(() => {
     const meta = ROUTE_META[pathname] ?? DEFAULT_META;

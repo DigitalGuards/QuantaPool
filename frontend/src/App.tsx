@@ -2,7 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { observer } from "mobx-react-lite";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { Alerts } from "@/components/Alerts";
-import { Header } from "@/components/Layout/Header";
+import { Header, TabBar } from "@/components/Layout/Header";
 import { Footer } from "@/components/Layout/Footer";
 import { TxBanner } from "@/components/TxBanner";
 import { WalletPickerModal } from "@/components/WalletPickerModal";
@@ -61,6 +61,7 @@ const App = observer(() => {
       </main>
 
       <Footer />
+      <TabBar />
       <TxBanner />
       <WalletPickerModal />
       <QrPairModal />
